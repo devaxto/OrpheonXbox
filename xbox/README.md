@@ -10,13 +10,13 @@ Orpheon derives from [Myspoti](https://github.com/kota-zo/myspoti) / [Orpheon](h
 
 ## Install the APPX on Xbox
 
-1. On the Xbox, enable **Dev Mode** and open the **Xbox Device Portal** in a browser on a PC on the **same LAN** (for example `https://192.168.x.x:11443`).
-2. From this repository’s **Actions → Xbox APPX** workflow, download either:
-   - `Orpheon-Xbox-Dev-x64.appx` (standalone package), or
-   - `Orpheon-Xbox-Install-x64` (package + `Orpheon-Dev.cer` + framework dependencies).
+1. Download **`Orpheon-Xbox-Install-x64.zip`** from the
+   [Xbox releases](https://github.com/devaxto/OrpheonXbox/releases) (tag `xbox-1.0.2.0` and later).
+   It contains the signed APPX, `Orpheon-Dev.cer`, and the x64 framework dependencies.
+2. On the Xbox, enable **Dev Mode** and open the **Xbox Device Portal** in a browser on a PC on the **same LAN** (for example `https://192.168.x.x:11443`).
 3. In the Device Portal go to **Apps** → **Install app** / **Deploy**:
-   - choose the Orpheon `.appx`
-   - under dependencies, add every `.appx` in `Dependencies/x64` if prompted
+   - choose `Orpheon-Xbox.appx` / `Orpheon-Xbox-Dev-x64.appx`
+   - under dependencies, add every `.appx` in `Dependencies/` if prompted
    - install `Orpheon-Dev.cer` if the portal asks for the development certificate
 4. Launch **Orpheon** from Dev Home.
 

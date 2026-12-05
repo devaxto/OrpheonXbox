@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       publish_run:
-        description: Successful Xbox workflow run ID to publish as a standalone APPX
+        description: Successful Xbox workflow run ID to publish as a GitHub Release
         type: string
         required: false
   push:
@@ -62,7 +62,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       actions: read
-      contents: read
+      contents: write
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
@@ -84,7 +84,7 @@ jobs:
           path: xbox-artifact
           run-id: ${{ inputs.publish_run }}
           github-token: ${{ github.token }}
-      - name: Verify the signed APPX
+      - name: Verify the signed APPX and stage release files
         run: |
           set -euo pipefail
           trap 'echo "::error::Release step failed at line $LINENO: $BASH_COMMAND"; find xbox-artifact -type f | while read -r path; do echo "::notice::$path"; done' ERR
@@ -102,19 +102,29 @@ jobs:
           [[ "$(head -c 4 appx-signature.p7x)" == PKCX ]]
           unzip -p "$package" AppxManifest.xml > appx-manifest.xml
           python3 -c 'import xml.etree.ElementTree as E; m = E.parse("appx-manifest.xml"); i = m.find("{*}Identity"); assert i.attrib["Name"] == "Orpheon.Xbox" and i.attrib["ProcessorArchitecture"] == "x64"'
+          version="$(python3 -c 'import xml.etree.ElementTree as E; print(E.parse("appx-manifest.xml").find("{*}Identity").attrib["Version"])')"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          mkdir -p install/Dependencies release
           cp "$package" Orpheon-Xbox-Dev-x64.appx
-          mkdir -p install/Dependencies
           cp Orpheon-Xbox-Dev-x64.appx "$certificate" install/
+          cp Orpheon-Xbox-Dev-x64.appx "$certificate" release/
           for notice in LICENSE THIRD_PARTY_NOTICES.md; do
             cp "$(dirname "$package")/$notice" install/
           done
           if [[ -d "$(dirname "$package")/Dependencies/x64" ]]; then
             cp -R "$(dirname "$package")/Dependencies/x64" install/Dependencies/
+            cp "$(dirname "$package")/Dependencies/x64/"*.appx release/
           fi
           cmp "$package" install/Orpheon-Xbox-Dev-x64.appx
+          (
+            cd install
+            zip -r ../Orpheon-Xbox-Install-x64.zip .
+          )
+          cp Orpheon-Xbox-Install-x64.zip release/
           {
             printf 'Original package: `%s`\n\n' "${package#xbox-artifact/}"
-            printf 'Installation download contains `Orpheon-Xbox-Dev-x64.appx` at the ZIP root.\n'
+            printf 'Release tag: `xbox-%s`\n' "$version"
+            printf 'Installation ZIP contains APPX, certificate and Dependencies/x64.\n'
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Upload the standalone APPX
         uses: actions/upload-artifact@v7
@@ -128,3 +138,36 @@ jobs:
           name: Orpheon-Xbox-Install-x64
           path: install/
           if-no-files-found: error
+      - name: Publish GitHub Release
+        env:
+          VERSION: ${{ env.VERSION }}
+        run: |
+          set -euo pipefail
+          tag="xbox-${VERSION}"
+          title="Orpheon Xbox ${VERSION}"
+          body="$(cat <<EOF
+          ## Orpheon for Xbox (Dev Mode)
+
+          Android TV–style shell (Home / Your Library / Search / Now Playing).
+
+          ### Download
+          Prefer **\`Orpheon-Xbox-Install-x64.zip\`** — APPX + \`Orpheon-Dev.cer\` + x64 dependencies.
+
+          ### Install
+          1. Xbox Dev Mode → Device Portal (PC on the same LAN)
+          2. **Apps** → Install / Deploy
+          3. Package = \`Orpheon-Xbox-Dev-x64.appx\`
+          4. Add the three dependency APPX files if asked
+          5. Trust \`Orpheon-Dev.cer\` if asked
+          6. Launch from Dev Home
+
+          GPL-3.0 — derived from Orpheon / Myspoti.
+          EOF
+          )"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" release/* --clobber
+            gh release edit "$tag" --title "$title" --notes "$body" --prerelease
+          else
+            gh release create "$tag" release/* --title "$title" --notes "$body" --prerelease
+          fi
+          echo "Published https://github.com/${GH_REPO}/releases/tag/${tag}" >> "$GITHUB_STEP_SUMMARY"
