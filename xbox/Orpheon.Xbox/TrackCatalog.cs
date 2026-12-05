@@ -42,7 +42,13 @@ namespace Orpheon.Xbox
                         ? RadioDirectory.ReadText(artistValue.GetObject(), "name")
                         : "";
                     var details = artist.Length == 0 ? "Deezer preview" : artist + " · Deezer preview";
-                    results.Add(new AudioEntry(title, details, preview, isPreview: true));
+                    var duration = song.TryGetValue("duration", out var seconds) && seconds.ValueType == JsonValueType.Number
+                        ? seconds.GetNumber()
+                        : 0;
+                    if (duration < 0 || duration > int.MaxValue)
+                        duration = 0;
+                    results.Add(new AudioEntry(title, details, preview, isPreview: true, artist: artist,
+                        durationSeconds: (int)duration));
                 }
             }
 

@@ -1,0 +1,182 @@
+// SPDX-License-Identifier: GPL-3.0-only
+using System;
+using System.Diagnostics;
+using System.Threading;
+using System.Threading.Tasks;
+using Windows.Storage;
+using Windows.Storage.Pickers;
+using Windows.UI.Xaml;
+using Windows.UI.Xaml.Controls;
+
+namespace Orpheon.Xbox
+{
+    public sealed partial class MainPage
+    {
+        private CancellationTokenSource lyricsRequest;
+        private readonly DispatcherTimer lyricsTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(125) };
+        private LyricTimeline lyricsTimeline;
+        private int shownLine = -2;
+
+        private void ResetLyrics()
+        {
+            lyricsRequest?.Cancel();
+            lyricsRequest = null;
+            lyricsTimer.Stop();
+            lyricsTimeline = null;
+            shownLine = -2;
+            CurrentLyric.Visibility = Visibility.Collapsed;
+            NextLyric.Visibility = Visibility.Collapsed;
+            PlainLyrics.Visibility = Visibility.Collapsed;
+            ShowLyricsButton.Visibility = Visibility.Collapsed;
+            LyricsStatus.Text = "";
+        }
+
+        private async Task LoadLyricsAsync(StorageFile file, AudioEntry preview)
+        {
+            using (var request = new CancellationTokenSource())
+            {
+                lyricsRequest = request;
+                LyricsStatus.Text = "Looking up lyrics…";
+                try
+                {
+                    var title = preview?.Name;
+                    var artist = preview?.Artist;
+                    var duration = TimeSpan.FromSeconds(preview?.DurationSeconds ?? 0);
+                    if (file != null)
+                    {
+                        var properties = await file.Properties.GetMusicPropertiesAsync();
+                        title = properties.Title;
+                        artist = properties.Artist;
+                        duration = properties.Duration;
+                    }
+
+                    request.Token.ThrowIfCancellationRequested();
+                    var match = await LyricsCatalog.FindAsync(title, artist, duration, request.Token);
+                    if (lyricsRequest != request)
+                        return;
+
+                    if (match != null && preview == null)
+                    {
+                        var timeline = LyricTimeline.Parse(RadioDirectory.ReadText(match, "syncedLyrics"));
+                        if (timeline.Count > 0)
+                        {
+                            ShowTimedLyrics(timeline, "Synchronized · LRCLIB");
+                            return;
+                        }
+                    }
+
+                    var plain = match == null ? "" : RadioDirectory.ReadText(match, "plainLyrics");
+                    if (string.IsNullOrWhiteSpace(plain))
+                    {
+                        LyricsStatus.Text = preview == null
+                            ? "No lyrics found. You can open an LRC file."
+                            : "No lyrics found for this preview.";
+                        return;
+                    }
+
+                    LyricsStatus.Text = preview == null ? "Lyrics · LRCLIB" : "Lyrics · preview timing unavailable";
+                    PlainLyrics.Text = plain;
+                    PlainLyrics.Visibility = Visibility.Visible;
+                    ShowLyricsButton.Visibility = Visibility.Visible;
+                }
+                catch (OperationCanceledException) when (request.IsCancellationRequested)
+                {
+                    // A newer track or a manual LRC file owns the lyrics panel.
+                }
+                catch (Exception error)
+                {
+                    Debug.WriteLine(error);
+                    if (lyricsRequest == request)
+                        LyricsStatus.Text = "Lyrics unavailable.";
+                }
+                finally
+                {
+                    if (lyricsRequest == request)
+                        lyricsRequest = null;
+                }
+            }
+        }
+
+        private async void ShowLyricsClicked(object sender, RoutedEventArgs args)
+        {
+            var text = new TextBlock { Text = PlainLyrics.Text, TextWrapping = TextWrapping.Wrap, FontSize = 20 };
+            var dialog = new ContentDialog
+            {
+                Title = "Lyrics",
+                Content = new ScrollViewer { Content = text, MaxHeight = 380, IsTabStop = true },
+                CloseButtonText = "Close"
+            };
+            await dialog.ShowAsync();
+        }
+
+        private async void OpenLyricsClicked(object sender, RoutedEventArgs args)
+        {
+            var target = player;
+            var button = (Button)sender;
+            button.IsEnabled = false;
+            try
+            {
+                var picker = new FileOpenPicker();
+                picker.FileTypeFilter.Add(".lrc");
+                var file = await picker.PickSingleFileAsync();
+                if (file == null || player != target)
+                    return;
+
+                var properties = await file.GetBasicPropertiesAsync();
+                if (properties.Size > 1024 * 1024)
+                {
+                    if (player == target)
+                        LyricsStatus.Text = "Choose an LRC file under 1 MB.";
+                    return;
+                }
+
+                var timeline = LyricTimeline.Parse(await FileIO.ReadTextAsync(file));
+                if (player != target)
+                    return;
+                if (timeline.Count == 0)
+                {
+                    LyricsStatus.Text = "No timestamps found in this LRC file.";
+                    return;
+                }
+
+                ResetLyrics();
+                ShowTimedLyrics(timeline, "Synchronized · local LRC");
+            }
+            catch (Exception error)
+            {
+                Debug.WriteLine(error);
+                if (player == target)
+                    LyricsStatus.Text = "Unable to read the LRC file.";
+            }
+            finally
+            {
+                if (player == target)
+                    button.IsEnabled = true;
+            }
+        }
+
+        private void ShowTimedLyrics(LyricTimeline timeline, string status)
+        {
+            lyricsTimeline = timeline;
+            LyricsStatus.Text = status;
+            CurrentLyric.Visibility = Visibility.Visible;
+            NextLyric.Visibility = Visibility.Visible;
+            UpdateTimedLyrics();
+            lyricsTimer.Start();
+        }
+
+        private void UpdateTimedLyrics()
+        {
+            if (lyricsTimeline == null || player == null)
+                return;
+
+            var index = lyricsTimeline.IndexAt(player.PlaybackSession.Position);
+            if (index == shownLine)
+                return;
+
+            shownLine = index;
+            CurrentLyric.Text = lyricsTimeline.At(index);
+            NextLyric.Text = lyricsTimeline.At(index + 1);
+        }
+    }
+}

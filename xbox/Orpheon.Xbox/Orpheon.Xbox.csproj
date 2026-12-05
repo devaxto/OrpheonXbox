@@ -34,6 +34,9 @@
     <Compile Include="RadioDirectory.cs" />
     <Compile Include="TrackCatalog.cs" />
     <Compile Include="SavedStreams.cs" />
+    <Compile Include="LyricsCatalog.cs" />
+    <Compile Include="LyricTimeline.cs" />
+    <Compile Include="MainPage.Lyrics.cs" />
     <AppxManifest Include="Package.appxmanifest" />
     <Content Include="Assets\*.png" />
   </ItemGroup>

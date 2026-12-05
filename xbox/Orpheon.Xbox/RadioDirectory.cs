@@ -96,17 +96,21 @@ namespace Orpheon.Xbox
 
     public sealed class AudioEntry
     {
-        public AudioEntry(string name, string details, Uri stream, bool isPreview = false)
+        public AudioEntry(string name, string details, Uri stream, bool isPreview = false, string artist = "", int durationSeconds = 0)
         {
             Name = name;
             Details = details;
             Stream = stream;
             IsPreview = isPreview;
+            Artist = artist;
+            DurationSeconds = durationSeconds;
         }
 
         public string Name { get; }
         public string Details { get; }
         public Uri Stream { get; }
         public bool IsPreview { get; }
+        public string Artist { get; }
+        public int DurationSeconds { get; }
     }
 }

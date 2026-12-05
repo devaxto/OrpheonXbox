@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using Windows.Media;
 using Windows.Media.Core;
 using Windows.Media.Playback;
+using Windows.Storage;
 using Windows.Storage.Pickers;
 using Windows.System;
 using Windows.UI.Core;
@@ -23,6 +24,9 @@ namespace Orpheon.Xbox
         private readonly SavedStreams savedStreams = new SavedStreams();
         private CancellationTokenSource activeSearch;
         private AudioEntry playingStream;
+        private IReadOnlyList<StorageFile> fileQueue = Array.Empty<StorageFile>();
+        private int queueIndex = -1;
+
 
         private enum Source { Radio, Catalog, Saved }
 
@@ -33,6 +37,7 @@ namespace Orpheon.Xbox
         public MainPage()
         {
             InitializeComponent();
+            lyricsTimer.Tick += (sender, args) => UpdateTimedLyrics();
         }
 
         private async void PageLoaded(object sender, RoutedEventArgs args)
@@ -130,7 +135,7 @@ namespace Orpheon.Xbox
         private void EntryClicked(object sender, ItemClickEventArgs args)
         {
             if (args.ClickedItem is AudioEntry entry)
-                Play(MediaSource.CreateFromUri(entry.Stream), entry.Name, entry);
+                PlayStream(entry);
         }
 
         private async void SaveStreamClicked(object sender, RoutedEventArgs args)
@@ -168,7 +173,7 @@ namespace Orpheon.Xbox
                 return;
             }
 
-            Play(MediaSource.CreateFromUri(uri), uri.Host, new AudioEntry(uri.Host, "", uri));
+            PlayStream(new AudioEntry(uri.Host, "", uri));
         }
 
         private async void OpenFileClicked(object sender, RoutedEventArgs args)
@@ -181,9 +186,12 @@ namespace Orpheon.Xbox
                 foreach (var extension in new[] { ".mp3", ".m4a", ".aac", ".flac", ".wav", ".wma" })
                     picker.FileTypeFilter.Add(extension);
 
-                var file = await picker.PickSingleFileAsync();
-                if (file != null)
-                    Play(MediaSource.CreateFromStorageFile(file), file.DisplayName);
+                var files = await picker.PickMultipleFilesAsync();
+                if (files.Count > 0)
+                {
+                    fileQueue = files;
+                    PlayFileAt(0);
+                }
             }
             catch (Exception error)
             {
@@ -197,7 +205,47 @@ namespace Orpheon.Xbox
             }
         }
 
-        private void Play(MediaSource source, string title, AudioEntry entry = null)
+        private void PreviousTrackClicked(object sender, RoutedEventArgs args)
+        {
+            PlayFileAt(queueIndex - 1);
+            if (!PreviousTrackButton.IsEnabled && NextTrackButton.IsEnabled)
+                NextTrackButton.Focus(FocusState.Programmatic);
+        }
+
+        private void NextTrackClicked(object sender, RoutedEventArgs args)
+        {
+            PlayFileAt(queueIndex + 1);
+            if (!NextTrackButton.IsEnabled && PreviousTrackButton.IsEnabled)
+                PreviousTrackButton.Focus(FocusState.Programmatic);
+        }
+
+        private void PlayFileAt(int index)
+        {
+            if (index < 0 || index >= fileQueue.Count)
+                return;
+
+            var file = fileQueue[index];
+            try
+            {
+                var source = MediaSource.CreateFromStorageFile(file);
+                queueIndex = index;
+                Play(source, file.DisplayName, file: file);
+            }
+            catch (Exception error)
+            {
+                Debug.WriteLine(error);
+                PlaybackStatus.Text = "Unable to open the audio file on this device.";
+            }
+        }
+
+        private void PlayStream(AudioEntry entry)
+        {
+            fileQueue = Array.Empty<StorageFile>();
+            queueIndex = -1;
+            Play(MediaSource.CreateFromUri(entry.Stream), entry.Name, entry);
+        }
+
+        private void Play(MediaSource source, string title, AudioEntry entry = null, StorageFile file = null)
         {
             var item = new MediaPlaybackItem(source);
             var display = item.GetDisplayProperties();
@@ -209,15 +257,33 @@ namespace Orpheon.Xbox
             player = new MediaPlayer();
             player.MediaOpened += MediaOpened;
             player.MediaFailed += MediaFailed;
+            player.MediaEnded += MediaEnded;
             PlayerElement.SetMediaPlayer(player);
             previous?.Dispose();
 
             TrackTitle.Text = title;
             playingStream = entry;
             UpdateSaveButton();
+            QueueControls.Visibility = fileQueue.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+            PreviousTrackButton.IsEnabled = queueIndex > 0;
+            NextTrackButton.IsEnabled = queueIndex >= 0 && queueIndex + 1 < fileQueue.Count;
+            QueuePosition.Text = queueIndex < 0 ? "" : $"{queueIndex + 1} / {fileQueue.Count}";
             PlaybackStatus.Text = "Opening audio…";
+            ResetLyrics();
+            OpenLyricsButton.IsEnabled = entry?.IsPreview != true;
             player.Source = item;
             player.Play();
+            if (file != null || entry?.IsPreview == true)
+                _ = LoadLyricsAsync(file, entry);
+        }
+
+        private async void MediaEnded(MediaPlayer sender, object args)
+        {
+            await Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () =>
+            {
+                if (player == sender && queueIndex >= 0)
+                    PlayFileAt(queueIndex + 1);
+            });
         }
 
         private async void MediaOpened(MediaPlayer sender, object args)

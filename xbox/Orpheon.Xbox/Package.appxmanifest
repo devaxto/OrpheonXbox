@@ -3,7 +3,7 @@
          xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
          xmlns:mp="http://schemas.microsoft.com/appx/2014/phone/manifest"
          IgnorableNamespaces="uap mp">
-  <Identity Name="Orpheon.Xbox" Publisher="CN=Orpheon Dev" Version="1.0.0.0" />
+  <Identity Name="Orpheon.Xbox" Publisher="CN=Orpheon Dev" Version="1.0.1.0" />
   <mp:PhoneIdentity PhoneProductId="23813fd2-3198-4ec3-b676-a520bcbc6350"
                     PhonePublisherId="00000000-0000-0000-0000-000000000000" />
   <Properties>
