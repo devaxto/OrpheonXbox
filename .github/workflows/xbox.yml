@@ -109,7 +109,11 @@ jobs:
           python3 -c 'import xml.etree.ElementTree as E; m = E.parse("appx-manifest.xml"); i = m.find("{*}Identity"); assert i.attrib["Name"] == "Orpheon.Xbox" and i.attrib["ProcessorArchitecture"] == "x64"'
           cp "$package" Orpheon-Xbox-Dev-x64.appx
           (cd xbox-artifact && zip -qr ../Orpheon-Xbox-Dev-x64.zip .)
-          gh release create "xbox-dev-$RUN_ID" --target "$SOURCE_SHA" --prerelease \
+          if ! release_output=$(gh release create "xbox-dev-$RUN_ID" --target "$SOURCE_SHA" --prerelease \
             --title "Orpheon for Xbox Dev Mode (x64)" \
             --notes "Development build for Xbox Dev Mode. The ZIP includes the APPX, public certificate, framework dependencies produced by the build, and license notices. This port includes Live Radio, Deezer previews and audio playback. Synchronized lyrics and Android TV feature parity are pending. Installation on a physical Xbox has not been verified. See xbox/README.md in the tagged GPL-3.0 source for installation instructions." \
-            Orpheon-Xbox-Dev-x64.appx "$certificate" Orpheon-Xbox-Dev-x64.zip
+            Orpheon-Xbox-Dev-x64.appx "$certificate" Orpheon-Xbox-Dev-x64.zip 2>&1); then
+            while IFS= read -r line; do echo "::error::${line//%/%25}"; done <<< "$release_output"
+            exit 1
+          fi
+          printf '%s\n' "$release_output"
