@@ -1,0 +1,146 @@
+<Page x:Class="Orpheon.Xbox.MainPage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:local="using:Orpheon.Xbox"
+      XYFocusKeyboardNavigation="Enabled"
+      Loaded="PageLoaded"
+      Background="#0E0E10">
+  <Page.Resources>
+    <Style x:Key="TabButtonStyle" TargetType="Button">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="#9A9A9A" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="18,8" />
+      <Setter Property="FontSize" Value="15" />
+      <Setter Property="FontWeight" Value="Medium" />
+      <Setter Property="MinWidth" Value="0" />
+    </Style>
+    <Style x:Key="TabButtonSelectedStyle" TargetType="Button" BasedOn="{StaticResource TabButtonStyle}">
+      <Setter Property="Background" Value="#40FFFFFF" />
+      <Setter Property="Foreground" Value="White" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+  </Page.Resources>
+
+  <Grid>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+    </Grid.RowDefinitions>
+
+    <Grid Padding="48,22,48,10">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="Auto" />
+        <ColumnDefinition Width="*" />
+      </Grid.ColumnDefinitions>
+      <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+        <Image Width="40" Height="40" Source="Assets/Square44x44Logo.png" />
+        <TextBlock Text="Orpheon" FontSize="28" FontWeight="SemiBold" VerticalAlignment="Center" />
+      </StackPanel>
+      <Border Grid.Column="1" HorizontalAlignment="Center" Background="#E61C1C1E" CornerRadius="28" Padding="6,5">
+        <StackPanel Orientation="Horizontal" Spacing="2">
+          <Button x:Name="HomeTab" Content="Home" Click="HomeTabClicked" Style="{StaticResource TabButtonSelectedStyle}" />
+          <Button x:Name="LibraryTab" Content="Your Library" Click="LibraryTabClicked" Style="{StaticResource TabButtonStyle}" />
+          <Button x:Name="SearchTab" Content="Search" Click="SearchTabClicked" Style="{StaticResource TabButtonStyle}" />
+          <Button x:Name="ExtensionsTab" Content="Extensions" Click="ExtensionsTabClicked" Style="{StaticResource TabButtonStyle}" />
+          <Button x:Name="NowPlayingTab" Content="Now Playing" Click="NowPlayingTabClicked" Style="{StaticResource TabButtonStyle}" />
+        </StackPanel>
+      </Border>
+    </Grid>
+
+    <Grid Grid.Row="1" Padding="48,8,48,28" ColumnSpacing="28">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="3*" />
+        <ColumnDefinition Width="2*" />
+      </Grid.ColumnDefinitions>
+
+      <Grid x:Name="BrowsePanel" RowSpacing="12">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <TextBlock x:Name="BrowseHeading" Text="Home" FontSize="32" FontWeight="Bold" />
+        <Grid Grid.Row="1" x:Name="SearchControls" Visibility="Collapsed" ColumnSpacing="10">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <TextBox x:Name="SearchQuery" PlaceholderText="Songs, artists, albums" MaxLength="120"
+                   KeyDown="SearchQueryKeyDown" />
+          <Button x:Name="SearchButton" Grid.Column="1" Content="Search" Click="SearchClicked"
+                  MinWidth="120" Padding="18,10" />
+        </Grid>
+        <StackPanel Grid.Row="1" x:Name="ExtensionsControls" Orientation="Horizontal" Spacing="10" Visibility="Collapsed">
+          <Button Content="Receive from phone" Click="ReceivePassClicked" Padding="16,10" />
+          <Button Content="Account / login" Click="OpenLoginClicked" Padding="16,10" />
+        </StackPanel>
+        <TextBlock Grid.Row="2" x:Name="BrowseStatus" TextWrapping="Wrap" Foreground="#C5B9CF"
+                   AutomationProperties.LiveSetting="Polite" />
+        <GridView Grid.Row="3" x:Name="BrowseResults" SelectionMode="None" IsItemClickEnabled="True"
+                  ItemClick="ItemClicked" AutomationProperties.Name="Results">
+          <GridView.ItemContainerStyle>
+            <Style TargetType="GridViewItem">
+              <Setter Property="Margin" Value="0,0,16,16" />
+              <Setter Property="Width" Value="200" />
+              <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            </Style>
+          </GridView.ItemContainerStyle>
+          <GridView.ItemTemplate>
+            <DataTemplate x:DataType="local:CatalogItem">
+              <Border Background="#1C1C1E" CornerRadius="12" Padding="10">
+                <StackPanel Spacing="8">
+                  <Border Height="160" CornerRadius="8" Background="#2A2A2E">
+                    <Image Source="{x:Bind CoverUrl}" Stretch="UniformToFill" />
+                  </Border>
+                  <TextBlock Text="{x:Bind Title}" FontSize="16" FontWeight="SemiBold"
+                             TextTrimming="CharacterEllipsis" MaxLines="2" TextWrapping="Wrap" />
+                  <TextBlock Text="{x:Bind Details}" Foreground="#C5B9CF"
+                             TextTrimming="CharacterEllipsis" MaxLines="2" TextWrapping="Wrap" />
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </GridView.ItemTemplate>
+        </GridView>
+        <ListView Grid.Row="3" x:Name="ExtensionResults" Visibility="Collapsed" SelectionMode="None">
+          <ListView.ItemTemplate>
+            <DataTemplate x:DataType="local:ExtensionInfo">
+              <StackPanel Margin="0,8" Spacing="2">
+                <TextBlock Text="{x:Bind Name}" FontSize="18" FontWeight="SemiBold" />
+                <TextBlock Text="{x:Bind Line}" Foreground="#C5B9CF" />
+              </StackPanel>
+            </DataTemplate>
+          </ListView.ItemTemplate>
+        </ListView>
+      </Grid>
+
+      <Border x:Name="PlayerPanel" Grid.Column="1" Background="#141416" CornerRadius="16" Padding="22">
+        <ScrollViewer HorizontalScrollMode="Disabled" IsTabStop="False">
+          <StackPanel Spacing="12">
+            <TextBlock x:Name="PlayerHeading" Text="Now playing" FontSize="24" FontWeight="SemiBold" />
+            <TextBlock x:Name="TrackTitle" Text="Pick a song from Home or Search" FontSize="20"
+                       FontWeight="SemiBold" TextWrapping="Wrap" />
+            <TextBlock x:Name="TrackSubtitle" Foreground="#C5B9CF" TextWrapping="Wrap" />
+            <MediaPlayerElement x:Name="PlayerElement" Height="140" AreTransportControlsEnabled="True">
+              <MediaPlayerElement.TransportControls>
+                <MediaTransportControls IsCompact="True" ShowAndHideAutomatically="False"
+                                        IsFullWindowButtonVisible="False"
+                                        IsZoomButtonVisible="False" IsPlaybackRateButtonVisible="False" />
+              </MediaPlayerElement.TransportControls>
+            </MediaPlayerElement>
+            <TextBlock x:Name="PlaybackStatus" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+            <TextBlock Text="Lyrics" FontSize="20" FontWeight="SemiBold" />
+            <TextBlock x:Name="LyricsStatus" TextWrapping="Wrap" Foreground="#C5B9CF" />
+            <TextBlock x:Name="CurrentLyric" TextWrapping="Wrap" FontSize="22" FontWeight="SemiBold" Visibility="Collapsed" />
+            <TextBlock x:Name="NextLyric" TextWrapping="Wrap" Foreground="#C5B9CF" Visibility="Collapsed" />
+            <TextBlock x:Name="PlainLyrics" TextWrapping="Wrap" MaxLines="6" TextTrimming="CharacterEllipsis" Visibility="Collapsed" />
+            <Button x:Name="ShowLyricsButton" Content="Show full lyrics" Visibility="Collapsed" Click="ShowLyricsClicked" />
+            <Button x:Name="OpenLyricsButton" Content="Open LRC" IsEnabled="False" Click="OpenLyricsClicked" />
+            <Button Content="Open audio files" Click="OpenFileClicked" />
+          </StackPanel>
+        </ScrollViewer>
+      </Border>
+    </Grid>
+  </Grid>
+</Page>
