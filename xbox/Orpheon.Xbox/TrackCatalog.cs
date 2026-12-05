@@ -41,6 +41,9 @@ namespace Orpheon.Xbox
                     var artist = song.TryGetValue("artist", out var artistValue) && artistValue.ValueType == JsonValueType.Object
                         ? RadioDirectory.ReadText(artistValue.GetObject(), "name")
                         : "";
+                    var album = song.TryGetValue("album", out var albumValue) && albumValue.ValueType == JsonValueType.Object
+                        ? RadioDirectory.ReadText(albumValue.GetObject(), "title")
+                        : "";
                     var details = artist.Length == 0 ? "Deezer preview" : artist + " · Deezer preview";
                     var duration = song.TryGetValue("duration", out var seconds) && seconds.ValueType == JsonValueType.Number
                         ? seconds.GetNumber()
@@ -48,7 +51,7 @@ namespace Orpheon.Xbox
                     if (duration < 0 || duration > int.MaxValue)
                         duration = 0;
                     results.Add(new AudioEntry(title, details, preview, isPreview: true, artist: artist,
-                        durationSeconds: (int)duration));
+                        durationSeconds: (int)duration, album: album));
                 }
             }
 

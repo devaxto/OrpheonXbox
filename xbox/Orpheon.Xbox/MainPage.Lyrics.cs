@@ -41,17 +41,19 @@ namespace Orpheon.Xbox
                 {
                     var title = preview?.Name;
                     var artist = preview?.Artist;
+                    var album = preview?.Album;
                     var duration = TimeSpan.FromSeconds(preview?.DurationSeconds ?? 0);
                     if (file != null)
                     {
                         var properties = await file.Properties.GetMusicPropertiesAsync();
                         title = properties.Title;
                         artist = properties.Artist;
+                        album = properties.Album;
                         duration = properties.Duration;
                     }
 
                     request.Token.ThrowIfCancellationRequested();
-                    var match = await LyricsCatalog.FindAsync(title, artist, duration, request.Token);
+                    var match = await LyricsCatalog.FindAsync(title, artist, album, duration, request.Token);
                     if (lyricsRequest != request)
                         return;
 
