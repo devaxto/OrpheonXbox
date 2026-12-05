@@ -32,11 +32,18 @@ if ($LASTEXITCODE -ne 0) {
     throw "MSBuild failed with exit code $LASTEXITCODE."
 }
 
-$packages = @(Get-ChildItem -LiteralPath $buildDirectory -Recurse -Filter 'Orpheon.Xbox_*.appx')
+$packages = @(Get-ChildItem -LiteralPath $buildDirectory -Recurse -File |
+    Where-Object { $_.Extension -in '.appx', '.msix' -and $_.FullName -notmatch '[\\/]Dependencies[\\/]' })
 if ($packages.Count -ne 1) {
-    throw "Expected one x64 Orpheon APPX, found $($packages.Count)."
+    $outputs = Get-ChildItem -LiteralPath $buildDirectory -Recurse -File |
+        Select-Object -First 24 -ExpandProperty Name
+    throw "Expected one x64 Orpheon package, found $($packages.Count). Build outputs: $($outputs -join ', ')."
 }
 $package = $packages[0]
+if ($package.Extension -eq '.msix') {
+    # UWP uses the same package format for .appx and .msix. Use the Xbox Device Portal extension.
+    $package = Rename-Item -LiteralPath $package.FullName -NewName ($package.BaseName + '.appx') -PassThru
+}
 
 $certificate = New-SelfSignedCertificate -Type Custom -Subject $publisher `
     -KeyUsage DigitalSignature -CertStoreLocation 'Cert:\CurrentUser\My' `

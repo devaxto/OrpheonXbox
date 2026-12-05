@@ -30,7 +30,7 @@ jobs:
             ./xbox/Build-Appx.ps1 2>&1 | Tee-Object -FilePath xbox-build.log
           } catch {
             $lines = @(Get-Content xbox-build.log -ErrorAction SilentlyContinue |
-              Select-String -Pattern 'error |MSB[0-9]{4}|APPX[0-9]{4}' |
+              Select-String -Pattern 'error |MSB[0-9]{4}|APPX[0-9]{4}|\.appx|\.msix' |
               Select-Object -Last 12)
             foreach ($line in $lines) {
               Write-Host ("::error::" + $line.ToString().Replace('%', '%25'))
