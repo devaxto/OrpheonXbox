@@ -103,9 +103,28 @@ jobs:
           unzip -p "$package" AppxManifest.xml > appx-manifest.xml
           python3 -c 'import xml.etree.ElementTree as E; m = E.parse("appx-manifest.xml"); i = m.find("{*}Identity"); assert i.attrib["Name"] == "Orpheon.Xbox" and i.attrib["ProcessorArchitecture"] == "x64"'
           cp "$package" Orpheon-Xbox-Dev-x64.appx
+          mkdir -p install/Dependencies
+          cp Orpheon-Xbox-Dev-x64.appx "$certificate" install/
+          for notice in LICENSE THIRD_PARTY_NOTICES.md; do
+            cp "$(dirname "$package")/$notice" install/
+          done
+          if [[ -d "$(dirname "$package")/Dependencies/x64" ]]; then
+            cp -R "$(dirname "$package")/Dependencies/x64" install/Dependencies/
+          fi
+          cmp "$package" install/Orpheon-Xbox-Dev-x64.appx
+          {
+            printf 'Original package: `%s`\n\n' "${package#xbox-artifact/}"
+            printf 'Installation download contains `Orpheon-Xbox-Dev-x64.appx` at the ZIP root.\n'
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Upload the standalone APPX
         uses: actions/upload-artifact@v7
         with:
           archive: false
           path: Orpheon-Xbox-Dev-x64.appx
+          if-no-files-found: error
+      - name: Upload the Xbox installation ZIP
+        uses: actions/upload-artifact@v7
+        with:
+          name: Orpheon-Xbox-Install-x64
+          path: install/
           if-no-files-found: error
