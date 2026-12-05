@@ -92,8 +92,13 @@ jobs:
           SOURCE_SHA: ${{ steps.source.outputs.sha }}
         run: |
           set -euo pipefail
+          trap 'echo "::error::Release step failed at line $LINENO: $BASH_COMMAND"; find xbox-artifact -type f | while read -r path; do echo "::notice::$path"; done' ERR
           mapfile -d '' -t packages < <(find xbox-artifact -type f -name '*.appx' ! -path '*/Dependencies/*' -print0)
-          [[ "${#packages[@]}" == 1 ]]
+          if [[ "${#packages[@]}" != 1 ]]; then
+            echo "::error::Expected one APPX, found ${#packages[@]}: ${packages[*]}"
+            find xbox-artifact -type f | while read -r path; do echo "::notice::$path"; done
+            exit 1
+          fi
           package="${packages[0]}"
           certificate="$(dirname "$package")/Orpheon-Dev.cer"
           test -f "$certificate"
