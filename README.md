@@ -10,6 +10,8 @@
 
 **An extension-based music player for Android, Android TV and Wear OS.** The sound comes from your own files, Live Radio, or the extensions you choose to install; songs, albums and artists are described by public catalogs (Deezer, iTunes, MusicBrainz).
 
+The [Xbox Dev Mode port](xbox/README.md) provides Live Radio and audio playback in a separate UWP app.
+
 > [!NOTE]
 > Orpheon hosts no content and ships no audio or download source. Extensions are made and published by third parties, and installing one is your choice: you are responsible for the sources you use, and for having the right to use them. Orpheon does not condone piracy, and is not affiliated with any streaming service or content provider.
 

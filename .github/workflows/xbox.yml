@@ -1,0 +1,39 @@
+name: Xbox APPX
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'xbox/**'
+      - '.github/workflows/xbox.yml'
+      - 'LICENSE'
+      - 'THIRD_PARTY_NOTICES.md'
+  pull_request:
+    paths:
+      - 'xbox/**'
+      - '.github/workflows/xbox.yml'
+      - 'LICENSE'
+      - 'THIRD_PARTY_NOTICES.md'
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build and sign x64 APPX
+        shell: powershell
+        run: ./xbox/Build-Appx.ps1
+      - uses: actions/upload-artifact@v7
+        with:
+          name: orpheon-xbox-dev-x64
+          path: |
+            xbox/dist/**/*.appx
+            xbox/dist/**/*.msix
+            xbox/dist/**/*.appxbundle
+            xbox/dist/**/*.cer
+            xbox/dist/**/LICENSE
+            xbox/dist/**/THIRD_PARTY_NOTICES.md
+          if-no-files-found: error
