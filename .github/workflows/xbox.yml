@@ -87,15 +87,16 @@ jobs:
           version="$(python3 -c 'import xml.etree.ElementTree as E; print(E.parse("appx-manifest.xml").find("{*}Identity").attrib["Version"])')"
           mkdir -p install/Dependencies release
           cp "$package" Orpheon-Xbox-Dev-x64.appx
-          cp Orpheon-Xbox-Dev-x64.appx "$certificate" install/ release/
+          cp Orpheon-Xbox-Dev-x64.appx "$certificate" install/
+          cp Orpheon-Xbox-Dev-x64.appx "$certificate" release/
           for notice in LICENSE THIRD_PARTY_NOTICES.md; do
-            [[ -f "$(dirname "$package")/$notice" ]] && cp "$(dirname "$package")/$notice" install/
+            [[ -f "$(dirname "$package")/$notice" ]] && cp "$(dirname "$package")/$notice" install/ || true
           done
           if [[ -d "$(dirname "$package")/Dependencies/x64" ]]; then
-            cp -R "$(dirname "$package")/Dependencies/x64" install/Dependencies/
+            cp -R "$(dirname "$package")/Dependencies/x64/." install/Dependencies/
             cp "$(dirname "$package")/Dependencies/x64/"*.appx release/
           fi
-          printf 'Orpheon Xbox APPX\nInstall: Orpheon-Xbox.appx + Dependencies/ + Orpheon-Dev.cer\n' > install/LEGGIMI.txt
+          printf 'Orpheon Xbox APPX\nInstall: Orpheon-Xbox-Dev-x64.appx + Dependencies/ + Orpheon-Dev.cer\n' > install/LEGGIMI.txt
           (cd install && zip -r ../Orpheon-Xbox-Install-x64.zip .)
           cp Orpheon-Xbox-Install-x64.zip release/
           tag="xbox-${version}"
