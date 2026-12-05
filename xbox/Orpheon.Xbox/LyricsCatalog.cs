@@ -15,7 +15,7 @@ namespace Orpheon.Xbox
 
         static LyricsCatalog()
         {
-            Client.DefaultRequestHeaders.UserAgent.ParseAdd("Orpheon-Xbox/1.0 (https://github.com/devaxto/OrpheonXbox)");
+            Client.DefaultRequestHeaders.UserAgent.ParseAdd("Orpheon-Xbox/1.1 (https://github.com/devaxto/OrpheonXbox)");
         }
 
         public static async Task<JsonObject> FindAsync(string title, string artist, string album, TimeSpan duration, CancellationToken token)
@@ -49,9 +49,9 @@ namespace Orpheon.Xbox
                     || Math.Abs(seconds.GetNumber() - duration.TotalSeconds) > 3)
                     continue;
 
-                if (!string.IsNullOrWhiteSpace(RadioDirectory.ReadText(row, "syncedLyrics")))
+                if (!string.IsNullOrWhiteSpace(row.GetNamedString("syncedLyrics", "")))
                     return row;
-                if (plain == null && !string.IsNullOrWhiteSpace(RadioDirectory.ReadText(row, "plainLyrics")))
+                if (plain == null && !string.IsNullOrWhiteSpace(row.GetNamedString("plainLyrics", "")))
                     plain = row;
             }
             return plain;

@@ -3,8 +3,8 @@
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
       xmlns:local="using:Orpheon.Xbox"
       XYFocusKeyboardNavigation="Enabled"
-      Loaded="PageLoaded">
-  <!-- Android TV shell on Xbox: floating tabs, shelf cards, Now Playing. -->
+      Loaded="PageLoaded"
+      Background="#0E0E10">
   <Page.Resources>
     <Style x:Key="TabButtonStyle" TargetType="Button">
       <Setter Property="Background" Value="Transparent" />
@@ -22,7 +22,7 @@
     </Style>
   </Page.Resources>
 
-  <Grid Background="#0E0E10">
+  <Grid>
     <Grid.RowDefinitions>
       <RowDefinition Height="Auto" />
       <RowDefinition Height="*" />
@@ -37,25 +37,16 @@
         <Image Width="40" Height="40" Source="Assets/Square44x44Logo.png" />
         <TextBlock Text="Orpheon" FontSize="28" FontWeight="SemiBold" VerticalAlignment="Center" />
       </StackPanel>
-      <Border Grid.Column="1" HorizontalAlignment="Center" Background="#E61C1C1E"
-              CornerRadius="28" Padding="6,5">
+      <Border Grid.Column="1" HorizontalAlignment="Center" Background="#E61C1C1E" CornerRadius="28" Padding="6,5">
         <StackPanel Orientation="Horizontal" Spacing="2">
           <Button x:Name="HomeTab" Content="Home" Click="HomeTabClicked" Style="{StaticResource TabButtonSelectedStyle}" />
           <Button x:Name="LibraryTab" Content="Your Library" Click="LibraryTabClicked" Style="{StaticResource TabButtonStyle}" />
           <Button x:Name="SearchTab" Content="Search" Click="SearchTabClicked" Style="{StaticResource TabButtonStyle}" />
+          <Button x:Name="ExtensionsTab" Content="Extensions" Click="ExtensionsTabClicked" Style="{StaticResource TabButtonStyle}" />
           <Button x:Name="NowPlayingTab" Content="Now Playing" Click="NowPlayingTabClicked" Style="{StaticResource TabButtonStyle}" />
         </StackPanel>
       </Border>
     </Grid>
-
-    <!-- Hidden source combo kept for SelectedIndex compatibility with browse logic. -->
-    <ComboBox x:Name="BrowseSource" Visibility="Collapsed" SelectedIndex="0"
-              SelectionChanged="BrowseSourceChanged">
-      <ComboBoxItem Content="Live radio" />
-      <ComboBoxItem Content="Track previews" />
-      <ComboBoxItem Content="Saved streams" />
-      <ComboBoxItem Content="Playlists" />
-    </ComboBox>
 
     <Grid Grid.Row="1" Padding="48,8,48,28" ColumnSpacing="28">
       <Grid.ColumnDefinitions>
@@ -71,40 +62,39 @@
           <RowDefinition Height="*" />
         </Grid.RowDefinitions>
         <TextBlock x:Name="BrowseHeading" Text="Home" FontSize="32" FontWeight="Bold" />
-        <Grid Grid.Row="1" x:Name="SearchControls" ColumnSpacing="10">
+        <Grid Grid.Row="1" x:Name="SearchControls" Visibility="Collapsed" ColumnSpacing="10">
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" />
             <ColumnDefinition Width="Auto" />
           </Grid.ColumnDefinitions>
-          <TextBox x:Name="StationQuery" PlaceholderText="Station name" MaxLength="120"
-                   AutomationProperties.Name="Station name" KeyDown="StationQueryKeyDown" />
+          <TextBox x:Name="SearchQuery" PlaceholderText="Songs, artists, albums" MaxLength="120"
+                   KeyDown="SearchQueryKeyDown" />
           <Button x:Name="SearchButton" Grid.Column="1" Content="Search" Click="SearchClicked"
                   MinWidth="120" Padding="18,10" />
         </Grid>
-        <StackPanel Grid.Row="1" x:Name="LibraryControls" Orientation="Horizontal" Spacing="10" Visibility="Collapsed">
-          <Button x:Name="SavedLibraryButton" Content="Saved streams" Click="SavedLibraryClicked"
-                  MinWidth="140" Padding="16,10" />
-          <Button x:Name="PlaylistsLibraryButton" Content="Playlists" Click="PlaylistsLibraryClicked"
-                  MinWidth="140" Padding="16,10" />
-          <ComboBox x:Name="PlaylistPicker" Header="Playlist" MinWidth="220"
-                    SelectionChanged="PlaylistChanged" Visibility="Collapsed" />
+        <StackPanel Grid.Row="1" x:Name="ExtensionsControls" Orientation="Horizontal" Spacing="10" Visibility="Collapsed">
+          <Button Content="Receive from phone" Click="ReceivePassClicked" Padding="16,10" />
+          <Button Content="Account / login" Click="OpenLoginClicked" Padding="16,10" />
         </StackPanel>
-        <TextBlock Grid.Row="2" x:Name="BrowseStatus" TextWrapping="Wrap"
-                   Foreground="#C5B9CF" AutomationProperties.LiveSetting="Polite" />
+        <TextBlock Grid.Row="2" x:Name="BrowseStatus" TextWrapping="Wrap" Foreground="#C5B9CF"
+                   AutomationProperties.LiveSetting="Polite" />
         <GridView Grid.Row="3" x:Name="BrowseResults" SelectionMode="None" IsItemClickEnabled="True"
-                  ItemClick="EntryClicked" AutomationProperties.Name="Audio results">
+                  ItemClick="ItemClicked" AutomationProperties.Name="Results">
           <GridView.ItemContainerStyle>
             <Style TargetType="GridViewItem">
               <Setter Property="Margin" Value="0,0,16,16" />
+              <Setter Property="Width" Value="200" />
               <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-              <Setter Property="Width" Value="280" />
             </Style>
           </GridView.ItemContainerStyle>
           <GridView.ItemTemplate>
-            <DataTemplate x:DataType="local:AudioEntry">
-              <Border Background="#1C1C1E" CornerRadius="12" Padding="16,14">
-                <StackPanel Spacing="4">
-                  <TextBlock Text="{x:Bind Name}" FontSize="18" FontWeight="SemiBold"
+            <DataTemplate x:DataType="local:CatalogItem">
+              <Border Background="#1C1C1E" CornerRadius="12" Padding="10">
+                <StackPanel Spacing="8">
+                  <Border Height="160" CornerRadius="8" Background="#2A2A2E">
+                    <Image Source="{x:Bind CoverUrl}" Stretch="UniformToFill" />
+                  </Border>
+                  <TextBlock Text="{x:Bind Title}" FontSize="16" FontWeight="SemiBold"
                              TextTrimming="CharacterEllipsis" MaxLines="2" TextWrapping="Wrap" />
                   <TextBlock Text="{x:Bind Details}" Foreground="#C5B9CF"
                              TextTrimming="CharacterEllipsis" MaxLines="2" TextWrapping="Wrap" />
@@ -113,14 +103,25 @@
             </DataTemplate>
           </GridView.ItemTemplate>
         </GridView>
+        <ListView Grid.Row="3" x:Name="ExtensionResults" Visibility="Collapsed" SelectionMode="None">
+          <ListView.ItemTemplate>
+            <DataTemplate x:DataType="local:ExtensionInfo">
+              <StackPanel Margin="0,8" Spacing="2">
+                <TextBlock Text="{x:Bind Name}" FontSize="18" FontWeight="SemiBold" />
+                <TextBlock Text="{x:Bind Line}" Foreground="#C5B9CF" />
+              </StackPanel>
+            </DataTemplate>
+          </ListView.ItemTemplate>
+        </ListView>
       </Grid>
 
       <Border x:Name="PlayerPanel" Grid.Column="1" Background="#141416" CornerRadius="16" Padding="22">
         <ScrollViewer HorizontalScrollMode="Disabled" IsTabStop="False">
           <StackPanel Spacing="12">
             <TextBlock x:Name="PlayerHeading" Text="Now playing" FontSize="24" FontWeight="SemiBold" />
-            <TextBlock x:Name="TrackTitle" Text="Choose a station or open audio" FontSize="20"
+            <TextBlock x:Name="TrackTitle" Text="Pick a song from Home or Search" FontSize="20"
                        FontWeight="SemiBold" TextWrapping="Wrap" />
+            <TextBlock x:Name="TrackSubtitle" Foreground="#C5B9CF" TextWrapping="Wrap" />
             <MediaPlayerElement x:Name="PlayerElement" Height="140" AreTransportControlsEnabled="True">
               <MediaPlayerElement.TransportControls>
                 <MediaTransportControls IsCompact="True" ShowAndHideAutomatically="False"
@@ -129,30 +130,14 @@
               </MediaPlayerElement.TransportControls>
             </MediaPlayerElement>
             <TextBlock x:Name="PlaybackStatus" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
-            <StackPanel x:Name="QueueControls" Orientation="Horizontal" Spacing="8" Visibility="Collapsed">
-              <Button x:Name="PreviousTrackButton" Content="Previous" Click="PreviousTrackClicked" />
-              <Button x:Name="NextTrackButton" Content="Next" Click="NextTrackClicked" />
-              <TextBlock x:Name="QueuePosition" VerticalAlignment="Center" />
-            </StackPanel>
             <TextBlock Text="Lyrics" FontSize="20" FontWeight="SemiBold" />
             <TextBlock x:Name="LyricsStatus" TextWrapping="Wrap" Foreground="#C5B9CF" />
-            <TextBlock x:Name="CurrentLyric" TextWrapping="Wrap" FontSize="22" FontWeight="SemiBold"
-                       Visibility="Collapsed" />
+            <TextBlock x:Name="CurrentLyric" TextWrapping="Wrap" FontSize="22" FontWeight="SemiBold" Visibility="Collapsed" />
             <TextBlock x:Name="NextLyric" TextWrapping="Wrap" Foreground="#C5B9CF" Visibility="Collapsed" />
-            <TextBlock x:Name="PlainLyrics" TextWrapping="Wrap" MaxLines="6"
-                       TextTrimming="CharacterEllipsis" Visibility="Collapsed" />
-            <Button x:Name="ShowLyricsButton" Content="Show full lyrics" Visibility="Collapsed"
-                    Click="ShowLyricsClicked" />
+            <TextBlock x:Name="PlainLyrics" TextWrapping="Wrap" MaxLines="6" TextTrimming="CharacterEllipsis" Visibility="Collapsed" />
+            <Button x:Name="ShowLyricsButton" Content="Show full lyrics" Visibility="Collapsed" Click="ShowLyricsClicked" />
             <Button x:Name="OpenLyricsButton" Content="Open LRC" IsEnabled="False" Click="OpenLyricsClicked" />
-            <Button x:Name="SaveStreamButton" Content="Save stream" IsEnabled="False" Click="SaveStreamClicked" />
-            <Button x:Name="AddToPlaylistButton" Content="Add to playlist" IsEnabled="False"
-                    Click="AddToPlaylistClicked" />
-            <Button x:Name="RemoveFromPlaylistButton" Content="Remove from playlist" Visibility="Collapsed"
-                    Click="RemoveFromPlaylistClicked" />
             <Button Content="Open audio files" Click="OpenFileClicked" />
-            <TextBox x:Name="StreamInput" PlaceholderText="https://…" InputScope="Url"
-                     AutomationProperties.Name="Audio stream URL" />
-            <Button Content="Play stream" Click="PlayStreamClicked" />
           </StackPanel>
         </ScrollViewer>
       </Border>

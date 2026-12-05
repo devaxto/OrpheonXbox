@@ -15,28 +15,19 @@ using Windows.UI.Core;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Input;
+using Windows.UI.Xaml.Navigation;
 
 namespace Orpheon.Xbox
 {
     public sealed partial class MainPage : Page
     {
-        private readonly RadioDirectory directory = new RadioDirectory();
-        private readonly SavedStreams savedStreams = new SavedStreams();
         private CancellationTokenSource activeSearch;
-        private AudioEntry playingStream;
-        private IReadOnlyList<StorageFile> fileQueue = Array.Empty<StorageFile>();
-        private IReadOnlyList<AudioEntry> streamQueue = Array.Empty<AudioEntry>();
-        private int queueIndex = -1;
-        private int QueueCount => fileQueue.Count > 0 ? fileQueue.Count : streamQueue.Count;
-
-
-        private enum Source { Radio, Catalog, Saved, Playlists }
-        private enum ShellTab { Home, Library, Search, NowPlaying }
-
-        private Source CurrentSource => (Source)BrowseSource.SelectedIndex;
-        private ShellTab currentTab = ShellTab.Home;
+        private CatalogItem playingItem;
         private MediaPlayer player;
         private bool loaded;
+        private ShellTab currentTab = ShellTab.Home;
+        private ShellTab fromTab = ShellTab.Home;
+        private PassReceive pass;
 
         public MainPage()
         {
@@ -44,54 +35,39 @@ namespace Orpheon.Xbox
             lyricsTimer.Tick += (sender, args) => UpdateTimedLyrics();
         }
 
+        protected override void OnNavigatedFrom(NavigationEventArgs e)
+        {
+            pass?.Dispose();
+            pass = null;
+            base.OnNavigatedFrom(e);
+        }
+
         private async void PageLoaded(object sender, RoutedEventArgs args)
         {
             if (loaded)
                 return;
-
             loaded = true;
             await SelectTabAsync(ShellTab.Home);
-            SearchButton.Focus(FocusState.Programmatic);
         }
 
-        private async void HomeTabClicked(object sender, RoutedEventArgs args)
-        {
-            await SelectTabAsync(ShellTab.Home);
-        }
-
-        private async void LibraryTabClicked(object sender, RoutedEventArgs args)
-        {
-            await SelectTabAsync(ShellTab.Library);
-        }
-
-        private async void SearchTabClicked(object sender, RoutedEventArgs args)
-        {
-            await SelectTabAsync(ShellTab.Search);
-        }
-
-        private async void NowPlayingTabClicked(object sender, RoutedEventArgs args)
-        {
-            await SelectTabAsync(ShellTab.NowPlaying);
-        }
-
-        private async void SavedLibraryClicked(object sender, RoutedEventArgs args)
-        {
-            await SetSourceAsync(Source.Saved);
-        }
-
-        private async void PlaylistsLibraryClicked(object sender, RoutedEventArgs args)
-        {
-            await SetSourceAsync(Source.Playlists);
-        }
+        private async void HomeTabClicked(object sender, RoutedEventArgs e) => await SelectTabAsync(ShellTab.Home);
+        private async void LibraryTabClicked(object sender, RoutedEventArgs e) => await SelectTabAsync(ShellTab.Library);
+        private async void SearchTabClicked(object sender, RoutedEventArgs e) => await SelectTabAsync(ShellTab.Search);
+        private async void ExtensionsTabClicked(object sender, RoutedEventArgs e) => await SelectTabAsync(ShellTab.Extensions);
+        private async void NowPlayingTabClicked(object sender, RoutedEventArgs e) => await SelectTabAsync(ShellTab.NowPlaying);
 
         private async Task SelectTabAsync(ShellTab tab)
         {
+            if (tab == ShellTab.NowPlaying && currentTab != ShellTab.NowPlaying)
+                fromTab = currentTab;
             currentTab = tab;
+
             Style selected = (Style)Resources["TabButtonSelectedStyle"];
             Style idle = (Style)Resources["TabButtonStyle"];
             HomeTab.Style = tab == ShellTab.Home ? selected : idle;
             LibraryTab.Style = tab == ShellTab.Library ? selected : idle;
             SearchTab.Style = tab == ShellTab.Search ? selected : idle;
+            ExtensionsTab.Style = tab == ShellTab.Extensions ? selected : idle;
             NowPlayingTab.Style = tab == ShellTab.NowPlaying ? selected : idle;
 
             var nowPlaying = tab == ShellTab.NowPlaying;
@@ -100,130 +76,121 @@ namespace Orpheon.Xbox
             Grid.SetColumn(PlayerPanel, nowPlaying ? 0 : 1);
             PlayerHeading.Text = nowPlaying ? "Now Playing" : "Now playing";
             PlayerHeading.FontSize = nowPlaying ? 32 : 24;
-
             if (nowPlaying)
                 return;
+
+            SearchControls.Visibility = tab == ShellTab.Search ? Visibility.Visible : Visibility.Collapsed;
+            ExtensionsControls.Visibility = tab == ShellTab.Extensions ? Visibility.Visible : Visibility.Collapsed;
+            BrowseResults.Visibility = tab == ShellTab.Extensions ? Visibility.Collapsed : Visibility.Visible;
+            ExtensionResults.Visibility = tab == ShellTab.Extensions ? Visibility.Visible : Visibility.Collapsed;
 
             switch (tab)
             {
                 case ShellTab.Home:
                     BrowseHeading.Text = "Home";
-                    await SetSourceAsync(Source.Radio);
+                    await LoadHomeAsync();
                     break;
                 case ShellTab.Library:
                     BrowseHeading.Text = "Your Library";
-                    await SetSourceAsync(Source.Saved);
+                    await LoadLibraryAsync();
                     break;
                 case ShellTab.Search:
                     BrowseHeading.Text = "Search";
-                    await SetSourceAsync(Source.Catalog);
+                    BrowseResults.ItemsSource = null;
+                    BrowseStatus.Text = "Search the public catalog (same metadata sources as Android TV).";
+                    break;
+                case ShellTab.Extensions:
+                    BrowseHeading.Text = "Extensions";
+                    ShowExtensions();
                     break;
             }
         }
 
-        private async Task SetSourceAsync(Source source)
+        private async Task LoadHomeAsync()
         {
-            if (BrowseSource.SelectedIndex != (int)source)
+            BrowseStatus.Text = "Loading charts…";
+            try
             {
-                BrowseSource.SelectedIndex = (int)source;
-                return;
+                using (var request = new CancellationTokenSource())
+                {
+                    activeSearch?.Cancel();
+                    activeSearch = request;
+                    var items = await CatalogService.ChartAsync(request.Token);
+                    if (activeSearch == request)
+                    {
+                        BrowseResults.ItemsSource = items;
+                        BrowseStatus.Text = items.Count == 0
+                            ? "No chart results."
+                            : "Featured tracks from the public catalog. Full audio needs an audio-source extension (Pass from phone).";
+                    }
+                }
             }
-
-            await ApplySourceAsync();
-        }
-
-        private async void SearchClicked(object sender, RoutedEventArgs args)
-        {
-            await SearchAsync();
-        }
-
-        private async void StationQueryKeyDown(object sender, KeyRoutedEventArgs args)
-        {
-            if (args.Key == VirtualKey.Enter)
+            catch (Exception error) when (error is HttpRequestException || error is TaskCanceledException)
             {
-                args.Handled = true;
+                BrowseStatus.Text = "Catalog unavailable. Try again.";
+            }
+        }
+
+        private Task LoadLibraryAsync()
+        {
+            var liked = new List<CatalogItem>();
+            // Library on TV is liked + extension/pass content; until Pass fills local library, show guidance.
+            BrowseResults.ItemsSource = liked;
+            var extensions = ExtensionRegistry.List();
+            BrowseStatus.Text = extensions.Count == 0
+                ? "Your Library fills from Liked Songs and from setup received via Pass. Open Extensions to receive from your phone."
+                : "Extensions installed: " + extensions.Count + ". Liked Songs sync still needs the phone library Pass payload.";
+            return Task.CompletedTask;
+        }
+
+        private void ShowExtensions()
+        {
+            var list = ExtensionRegistry.List();
+            ExtensionResults.ItemsSource = list;
+            BrowseStatus.Text = list.Count == 0
+                ? "No extensions yet. On Android TV, audio comes from extensions. Tap Receive from phone and scan the QR in Orpheon on your phone."
+                : list.Count + " extension(s). Audio-source scripts play once the Xbox host finishes loading them; Pass already stores the packages.";
+        }
+
+        private async void SearchClicked(object sender, RoutedEventArgs e) => await SearchAsync();
+
+        private async void SearchQueryKeyDown(object sender, KeyRoutedEventArgs e)
+        {
+            if (e.Key == VirtualKey.Enter)
+            {
+                e.Handled = true;
                 await SearchAsync();
             }
-        }
-
-        private async void BrowseSourceChanged(object sender, SelectionChangedEventArgs args)
-        {
-            if (!loaded)
-                return;
-
-            await ApplySourceAsync();
-        }
-
-        private async Task ApplySourceAsync()
-        {
-            var hasSearch = CurrentSource == Source.Radio || CurrentSource == Source.Catalog;
-            var library = CurrentSource == Source.Saved || CurrentSource == Source.Playlists;
-            SearchControls.Visibility = hasSearch ? Visibility.Visible : Visibility.Collapsed;
-            LibraryControls.Visibility = library ? Visibility.Visible : Visibility.Collapsed;
-            PlaylistPicker.Visibility = CurrentSource == Source.Playlists ? Visibility.Visible : Visibility.Collapsed;
-            StationQuery.IsEnabled = hasSearch;
-            SearchButton.IsEnabled = hasSearch;
-            StationQuery.PlaceholderText = CurrentSource == Source.Catalog ? "Track or artist" : "Station name";
-            StationQuery.Text = "";
-            BrowseResults.ItemsSource = null;
-            UpdateLibraryButtons();
-            UpdatePlaylistButtons();
-            await SearchAsync();
-        }
-
-        private void UpdateLibraryButtons()
-        {
-            Style selected = (Style)Resources["TabButtonSelectedStyle"];
-            Style idle = (Style)Resources["TabButtonStyle"];
-            SavedLibraryButton.Style = CurrentSource == Source.Saved ? selected : idle;
-            PlaylistsLibraryButton.Style = CurrentSource == Source.Playlists ? selected : idle;
         }
 
         private async Task SearchAsync()
         {
             activeSearch?.Cancel();
-            activeSearch = null;
-            var source = CurrentSource;
-            if (source == Source.Playlists)
+            var q = SearchQuery.Text;
+            if (string.IsNullOrWhiteSpace(q))
             {
-                RefreshPlaylistPicker();
+                BrowseStatus.Text = "Type a song, artist or album.";
+                BrowseResults.ItemsSource = null;
                 return;
             }
-
-            if (source == Source.Saved)
-            {
-                var entries = savedStreams.ReadAll();
-                ShowResults(entries, "No saved streams.");
-                return;
-            }
-
-            if (source == Source.Catalog && string.IsNullOrWhiteSpace(StationQuery.Text))
-            {
-                ShowResults(null, "Search for a track or artist.");
-                return;
-            }
-
             using (var request = new CancellationTokenSource())
             {
                 activeSearch = request;
                 BrowseStatus.Text = "Searching…";
                 try
                 {
-                    var entries = source == Source.Catalog
-                        ? await TrackCatalog.SearchAsync(StationQuery.Text, request.Token)
-                        : await directory.SearchAsync(StationQuery.Text, request.Token);
+                    var items = await CatalogService.SearchAsync(q, request.Token);
                     if (activeSearch == request)
-                        ShowResults(entries, "No playable results found.");
+                    {
+                        BrowseResults.ItemsSource = items;
+                        BrowseStatus.Text = items.Count == 0 ? "No results." : "";
+                    }
                 }
-                catch (OperationCanceledException) when (request.IsCancellationRequested)
-                {
-                    // A newer search owns the results.
-                }
+                catch (OperationCanceledException) when (request.IsCancellationRequested) { }
                 catch (Exception error) when (error is HttpRequestException || error is TaskCanceledException)
                 {
-                    Debug.WriteLine(error);
                     if (activeSearch == request)
-                        ShowResults(null, "Search unavailable. Try again.");
+                        BrowseStatus.Text = "Search unavailable. Try again.";
                 }
                 finally
                 {
@@ -233,74 +200,74 @@ namespace Orpheon.Xbox
             }
         }
 
-        private void ShowResults(IReadOnlyList<AudioEntry> entries, string emptyMessage)
+        private async void ItemClicked(object sender, ItemClickEventArgs e)
         {
-            BrowseResults.ItemsSource = entries;
-            BrowseStatus.Text = entries == null || entries.Count == 0 ? emptyMessage : "";
-        }
-
-        private void EntryClicked(object sender, ItemClickEventArgs args)
-        {
-            if (!(args.ClickedItem is AudioEntry entry))
+            if (!(e.ClickedItem is CatalogItem item))
                 return;
 
-            if (CurrentSource == Source.Playlists && PlaylistPicker.SelectedItem is string name)
+            if (item.Kind == "album")
             {
-                var entries = playlists.Read(name);
-                for (var index = 0; index < entries.Count; index++)
+                BrowseStatus.Text = "Opening album…";
+                try
                 {
-                    if (entries[index].Stream != entry.Stream)
-                        continue;
-
-                    fileQueue = Array.Empty<StorageFile>();
-                    streamQueue = entries;
-                    PlayQueueAt(index);
-                    return;
+                    var tracks = await CatalogService.AlbumTracksAsync(item.Id, CancellationToken.None);
+                    BrowseHeading.Text = item.Title;
+                    BrowseResults.ItemsSource = tracks;
+                    BrowseStatus.Text = tracks.Count + " tracks";
                 }
-            }
-
-            PlayStream(entry);
-        }
-
-        private async void SaveStreamClicked(object sender, RoutedEventArgs args)
-        {
-            if (playingStream == null || playingStream.IsPreview)
-                return;
-
-            try
-            {
-                savedStreams.Toggle(playingStream);
-                UpdateSaveButton();
-                if (CurrentSource == Source.Saved)
-                    await SearchAsync();
-            }
-            catch (Exception error)
-            {
-                Debug.WriteLine(error);
-                PlaybackStatus.Text = "Unable to update saved streams.";
-            }
-        }
-
-        private void UpdateSaveButton()
-        {
-            SaveStreamButton.IsEnabled = playingStream != null && !playingStream.IsPreview;
-            SaveStreamButton.Content = SaveStreamButton.IsEnabled && savedStreams.Contains(playingStream.Stream)
-                ? "Remove saved stream"
-                : "Save stream";
-        }
-
-        private void PlayStreamClicked(object sender, RoutedEventArgs args)
-        {
-            if (!RadioDirectory.TryReadStream(StreamInput.Text, out var uri))
-            {
-                PlaybackStatus.Text = "Enter an HTTP or HTTPS audio URL.";
+                catch (Exception ex)
+                {
+                    Debug.WriteLine(ex);
+                    BrowseStatus.Text = "Could not open album.";
+                }
                 return;
             }
 
-            PlayStream(new AudioEntry(uri.Host, "", uri));
+            if (item.Kind == "artist")
+            {
+                BrowseStatus.Text = "Opening artist…";
+                try
+                {
+                    var tracks = await CatalogService.ArtistTopAsync(item.Id, CancellationToken.None);
+                    BrowseHeading.Text = item.Title;
+                    BrowseResults.ItemsSource = tracks;
+                    BrowseStatus.Text = "Top tracks";
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine(ex);
+                    BrowseStatus.Text = "Could not open artist.";
+                }
+                return;
+            }
+
+            PlayCatalog(item);
         }
 
-        private async void OpenFileClicked(object sender, RoutedEventArgs args)
+        private void PlayCatalog(CatalogItem item)
+        {
+            if (!item.HasPreview && !ExtensionRegistry.HasAudioSource())
+            {
+                PlaybackStatus.Text = "No audio source. On Android TV this song needs an audio-source extension — receive setup from your phone (Extensions tab).";
+                TrackTitle.Text = item.Title;
+                TrackSubtitle.Text = item.Subtitle;
+                _ = SelectTabAsync(ShellTab.NowPlaying);
+                return;
+            }
+
+            if (!item.HasPreview)
+            {
+                PlaybackStatus.Text = "Extension packages are on the console; the Xbox JS audio host is not playing this track yet. Catalog preview unavailable.";
+                TrackTitle.Text = item.Title;
+                TrackSubtitle.Text = item.Subtitle;
+                _ = SelectTabAsync(ShellTab.NowPlaying);
+                return;
+            }
+
+            Play(MediaSource.CreateFromUri(item.Stream), item.Title, item);
+        }
+
+        private async void OpenFileClicked(object sender, RoutedEventArgs e)
         {
             var button = (Button)sender;
             button.IsEnabled = false;
@@ -309,14 +276,9 @@ namespace Orpheon.Xbox
                 var picker = new FileOpenPicker();
                 foreach (var extension in new[] { ".mp3", ".m4a", ".aac", ".flac", ".wav", ".wma" })
                     picker.FileTypeFilter.Add(extension);
-
-                var files = await picker.PickMultipleFilesAsync();
-                if (files.Count > 0)
-                {
-                    fileQueue = files;
-                    streamQueue = Array.Empty<AudioEntry>();
-                    PlayQueueAt(0);
-                }
+                var file = await picker.PickSingleFileAsync();
+                if (file != null)
+                    Play(MediaSource.CreateFromStorageFile(file), file.DisplayName, file: file);
             }
             catch (Exception error)
             {
@@ -326,108 +288,46 @@ namespace Orpheon.Xbox
             finally
             {
                 button.IsEnabled = true;
-                button.Focus(FocusState.Programmatic);
             }
         }
 
-        private void PreviousTrackClicked(object sender, RoutedEventArgs args)
+        private void Play(MediaSource source, string title, CatalogItem item = null, StorageFile file = null)
         {
-            PlayQueueAt(queueIndex - 1);
-            if (!PreviousTrackButton.IsEnabled && NextTrackButton.IsEnabled)
-                NextTrackButton.Focus(FocusState.Programmatic);
-        }
-
-        private void NextTrackClicked(object sender, RoutedEventArgs args)
-        {
-            PlayQueueAt(queueIndex + 1);
-            if (!NextTrackButton.IsEnabled && PreviousTrackButton.IsEnabled)
-                PreviousTrackButton.Focus(FocusState.Programmatic);
-        }
-
-        private void PlayQueueAt(int index)
-        {
-            if (index < 0 || index >= QueueCount)
-                return;
-
-            if (fileQueue.Count == 0)
-            {
-                var entry = streamQueue[index];
-                queueIndex = index;
-                Play(MediaSource.CreateFromUri(entry.Stream), entry.Name, entry);
-                return;
-            }
-
-            var file = fileQueue[index];
-            try
-            {
-                var source = MediaSource.CreateFromStorageFile(file);
-                queueIndex = index;
-                Play(source, file.DisplayName, file: file);
-            }
-            catch (Exception error)
-            {
-                Debug.WriteLine(error);
-                PlaybackStatus.Text = "Unable to open the audio file on this device.";
-            }
-        }
-
-        private void PlayStream(AudioEntry entry)
-        {
-            fileQueue = Array.Empty<StorageFile>();
-            streamQueue = Array.Empty<AudioEntry>();
-            queueIndex = -1;
-            Play(MediaSource.CreateFromUri(entry.Stream), entry.Name, entry);
-        }
-
-        private void Play(MediaSource source, string title, AudioEntry entry = null, StorageFile file = null)
-        {
-            var item = new MediaPlaybackItem(source);
-            var display = item.GetDisplayProperties();
+            var media = new MediaPlaybackItem(source);
+            var display = media.GetDisplayProperties();
             display.Type = MediaPlaybackType.Music;
             display.MusicProperties.Title = title;
-            item.ApplyDisplayProperties(display);
+            if (item != null)
+                display.MusicProperties.Artist = item.Subtitle;
+            media.ApplyDisplayProperties(display);
 
             var previous = player;
             player = new MediaPlayer();
             player.MediaOpened += MediaOpened;
             player.MediaFailed += MediaFailed;
-            player.MediaEnded += MediaEnded;
             PlayerElement.SetMediaPlayer(player);
             previous?.Dispose();
 
+            playingItem = item;
             TrackTitle.Text = title;
-            playingStream = entry;
-            UpdateSaveButton();
-            UpdatePlaylistButtons();
-            QueueControls.Visibility = QueueCount > 1 ? Visibility.Visible : Visibility.Collapsed;
-            PreviousTrackButton.IsEnabled = queueIndex > 0;
-            NextTrackButton.IsEnabled = queueIndex >= 0 && queueIndex + 1 < QueueCount;
-            QueuePosition.Text = queueIndex < 0 ? "" : $"{queueIndex + 1} / {QueueCount}";
-            PlaybackStatus.Text = "Opening audio…";
+            TrackSubtitle.Text = item?.Subtitle ?? "";
+            PlaybackStatus.Text = item != null
+                ? "Playing catalog preview (30s). Full tracks use audio-source extensions, same as Android TV."
+                : "Opening audio…";
             ResetLyrics();
-            OpenLyricsButton.IsEnabled = entry?.IsPreview != true;
-            player.Source = item;
+            OpenLyricsButton.IsEnabled = true;
+            player.Source = media;
             player.Play();
-            if (file != null || entry?.IsPreview == true)
-                _ = LoadLyricsAsync(file, entry);
+            _ = LoadLyricsAsync(file, item);
             if (currentTab != ShellTab.NowPlaying)
                 _ = SelectTabAsync(ShellTab.NowPlaying);
-        }
-
-        private async void MediaEnded(MediaPlayer sender, object args)
-        {
-            await Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () =>
-            {
-                if (player == sender && queueIndex >= 0)
-                    PlayQueueAt(queueIndex + 1);
-            });
         }
 
         private async void MediaOpened(MediaPlayer sender, object args)
         {
             await Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () =>
             {
-                if (player == sender)
+                if (player == sender && playingItem == null)
                     PlaybackStatus.Text = "";
             });
         }
@@ -438,8 +338,56 @@ namespace Orpheon.Xbox
             await Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () =>
             {
                 if (player == sender)
-                    PlaybackStatus.Text = "Playback failed. Try another station, file, or stream.";
+                    PlaybackStatus.Text = "Playback failed.";
             });
+        }
+
+        private async void ReceivePassClicked(object sender, RoutedEventArgs e)
+        {
+            pass?.Dispose();
+            pass = new PassReceive();
+            BrowseStatus.Text = "Starting Pass receiver…";
+            var dialog = new ContentDialog
+            {
+                Title = "Receive from phone",
+                PrimaryButtonText = "Close",
+            };
+            var status = new TextBlock { Text = "Starting…", TextWrapping = TextWrapping.Wrap };
+            var image = new Image { Width = 280, Height = 280, Stretch = Windows.UI.Xaml.Media.Stretch.Uniform };
+            var stack = new StackPanel { Spacing = 12 };
+            stack.Children.Add(image);
+            stack.Children.Add(status);
+            dialog.Content = stack;
+            pass.Completed += from => _ = Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () =>
+            {
+                status.Text = "Received from " + from;
+                ShowExtensions();
+                dialog.Hide();
+            });
+            pass.Failed += () => _ = Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () =>
+            {
+                status.Text = "Timed out. Same Wi‑Fi required.";
+            });
+            try
+            {
+                await pass.StartAsync(Session.DisplayName);
+                image.Source = QrImage.Create(pass.InviteText);
+                status.Text = "Scan with Orpheon on your phone (Send to another device).";
+            }
+            catch (Exception ex)
+            {
+                status.Text = ex.Message;
+            }
+            await dialog.ShowAsync();
+            pass?.Dispose();
+            pass = null;
+            ShowExtensions();
+        }
+
+        private void OpenLoginClicked(object sender, RoutedEventArgs e)
+        {
+            Session.Onboarded = false;
+            Frame.Navigate(typeof(LoginPage));
         }
     }
 }

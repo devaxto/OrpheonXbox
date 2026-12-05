@@ -25,20 +25,26 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NETCore.UniversalWindowsPlatform" Version="6.2.14" />
+    <PackageReference Include="Portable.BouncyCastle" Version="1.9.0" />
+    <PackageReference Include="ZXing.Net" Version="0.16.9" />
   </ItemGroup>
   <ItemGroup>
     <ApplicationDefinition Include="App.xaml" />
     <Page Include="MainPage.xaml" />
+    <Page Include="LoginPage.xaml" />
     <Compile Include="App.xaml.cs"><DependentUpon>App.xaml</DependentUpon></Compile>
     <Compile Include="MainPage.xaml.cs"><DependentUpon>MainPage.xaml</DependentUpon></Compile>
-    <Compile Include="RadioDirectory.cs" />
-    <Compile Include="TrackCatalog.cs" />
-    <Compile Include="SavedStreams.cs" />
+    <Compile Include="LoginPage.xaml.cs"><DependentUpon>LoginPage.xaml</DependentUpon></Compile>
+    <Compile Include="Session.cs" />
+    <Compile Include="Models.cs" />
+    <Compile Include="CatalogService.cs" />
+    <Compile Include="PassCrypto.cs" />
+    <Compile Include="PassReceive.cs" />
+    <Compile Include="ExtensionRegistry.cs" />
+    <Compile Include="QrImage.cs" />
     <Compile Include="LyricsCatalog.cs" />
     <Compile Include="LyricTimeline.cs" />
     <Compile Include="MainPage.Lyrics.cs" />
-    <Compile Include="MainPage.Playlists.cs" />
-    <Compile Include="Playlists.cs" />
     <AppxManifest Include="Package.appxmanifest" />
     <Content Include="Assets\*.png" />
   </ItemGroup>

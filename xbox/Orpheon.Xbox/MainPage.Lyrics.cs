@@ -31,7 +31,7 @@ namespace Orpheon.Xbox
             LyricsStatus.Text = "";
         }
 
-        private async Task LoadLyricsAsync(StorageFile file, AudioEntry preview)
+        private async Task LoadLyricsAsync(StorageFile file, CatalogItem item)
         {
             using (var request = new CancellationTokenSource())
             {
@@ -39,10 +39,10 @@ namespace Orpheon.Xbox
                 LyricsStatus.Text = "Looking up lyrics…";
                 try
                 {
-                    var title = preview?.Name;
-                    var artist = preview?.Artist;
-                    var album = preview?.Album;
-                    var duration = TimeSpan.FromSeconds(preview?.DurationSeconds ?? 0);
+                    var title = item?.Title;
+                    var artist = item?.Subtitle;
+                    var album = item?.Album;
+                    var duration = TimeSpan.FromSeconds(item?.DurationSeconds ?? 0);
                     if (file != null)
                     {
                         var properties = await file.Properties.GetMusicPropertiesAsync();
@@ -57,9 +57,9 @@ namespace Orpheon.Xbox
                     if (lyricsRequest != request)
                         return;
 
-                    if (match != null && preview == null)
+                    if (match != null && file != null)
                     {
-                        var timeline = LyricTimeline.Parse(RadioDirectory.ReadText(match, "syncedLyrics"));
+                        var timeline = LyricTimeline.Parse(ReadJsonText(match, "syncedLyrics"));
                         if (timeline.Count > 0)
                         {
                             ShowTimedLyrics(timeline, "Synchronized · LRCLIB");
@@ -67,24 +67,21 @@ namespace Orpheon.Xbox
                         }
                     }
 
-                    var plain = match == null ? "" : RadioDirectory.ReadText(match, "plainLyrics");
+                    var plain = match == null ? "" : ReadJsonText(match, "plainLyrics");
                     if (string.IsNullOrWhiteSpace(plain))
                     {
-                        LyricsStatus.Text = preview == null
-                            ? "No lyrics found. You can open an LRC file."
-                            : "No lyrics found for this preview.";
+                        LyricsStatus.Text = file == null
+                            ? "No lyrics for this preview (timing may not match)."
+                            : "No lyrics found. You can open an LRC file.";
                         return;
                     }
 
-                    LyricsStatus.Text = preview == null ? "Lyrics · LRCLIB" : "Lyrics · preview timing unavailable";
+                    LyricsStatus.Text = file == null ? "Lyrics · preview timing unavailable" : "Lyrics · LRCLIB";
                     PlainLyrics.Text = plain;
                     PlainLyrics.Visibility = Visibility.Visible;
                     ShowLyricsButton.Visibility = Visibility.Visible;
                 }
-                catch (OperationCanceledException) when (request.IsCancellationRequested)
-                {
-                    // A newer track or a manual LRC file owns the lyrics panel.
-                }
+                catch (OperationCanceledException) when (request.IsCancellationRequested) { }
                 catch (Exception error)
                 {
                     Debug.WriteLine(error);
@@ -98,6 +95,9 @@ namespace Orpheon.Xbox
                 }
             }
         }
+
+        private static string ReadJsonText(Windows.Data.Json.JsonObject match, string key) =>
+            match.GetNamedString(key, "");
 
         private async void ShowLyricsClicked(object sender, RoutedEventArgs args)
         {
@@ -123,7 +123,6 @@ namespace Orpheon.Xbox
                 var file = await picker.PickSingleFileAsync();
                 if (file == null || player != target)
                     return;
-
                 var properties = await file.GetBasicPropertiesAsync();
                 if (properties.Size > 1024 * 1024)
                 {
@@ -131,7 +130,6 @@ namespace Orpheon.Xbox
                         LyricsStatus.Text = "Choose an LRC file under 1 MB.";
                     return;
                 }
-
                 var timeline = LyricTimeline.Parse(await FileIO.ReadTextAsync(file));
                 if (player != target)
                     return;
@@ -140,7 +138,6 @@ namespace Orpheon.Xbox
                     LyricsStatus.Text = "No timestamps found in this LRC file.";
                     return;
                 }
-
                 ResetLyrics();
                 ShowTimedLyrics(timeline, "Synchronized · local LRC");
             }
@@ -171,11 +168,9 @@ namespace Orpheon.Xbox
         {
             if (lyricsTimeline == null || player == null)
                 return;
-
             var index = lyricsTimeline.IndexAt(player.PlaybackSession.Position);
             if (index == shownLine)
                 return;
-
             shownLine = index;
             CurrentLyric.Text = lyricsTimeline.At(index);
             NextLyric.Text = lyricsTimeline.At(index + 1);
