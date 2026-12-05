@@ -8,6 +8,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Windows.Data.Json;
+using Windows.Networking.Connectivity;
 
 namespace Orpheon.Xbox
 {
@@ -195,20 +196,13 @@ namespace Orpheon.Xbox
 
         private static string LocalAddress()
         {
-            foreach (var ni in System.Net.FAKESECRET_g3h4i5j6k7l8m9n0o1p2())
+            foreach (var host in NetworkInformation.GetHostNames())
             {
-                if (ni.OperationalStatus != System.Net.NetworkInformation.OperationalStatus.Up)
+                if (host.Type != Windows.Networking.HostNameType.Ipv4)
                     continue;
-                if (ni.NetworkInterfaceType == System.Net.NetworkInformation.NetworkInterfaceType.Loopback)
-                    continue;
-                foreach (var uni in ni.GetIPProperties().UnicastAddresses)
-                {
-                    if (uni.Address.AddressFamily != AddressFamily.InterNetwork)
-                        continue;
-                    var host = uni.Address.ToString();
-                    if (IsPrivate(host))
-                        return host;
-                }
+                var ip = host.CanonicalName;
+                if (IsPrivate(ip))
+                    return ip;
             }
             return null;
         }

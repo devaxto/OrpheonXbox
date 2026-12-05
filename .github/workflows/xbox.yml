@@ -21,7 +21,8 @@ on:
       - 'THIRD_PARTY_NOTICES.md'
 
 permissions:
-  contents: read
+  contents: write
+  actions: read
 
 jobs:
   package:
@@ -56,6 +57,66 @@ jobs:
             xbox/dist/**/LICENSE
             xbox/dist/**/THIRD_PARTY_NOTICES.md
           if-no-files-found: error
+
+  # On every successful push build, publish a visible Latest release with APPX+cert+deps.
+  release-latest:
+    if: ${{ github.event_name == 'push' }}
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Download the signed Xbox artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: orpheon-xbox-dev-x64
+          path: xbox-artifact
+      - name: Stage release files and publish Latest
+        run: |
+          set -euo pipefail
+          mapfile -d '' -t packages < <(find xbox-artifact -type f -name '*.appx' ! -path '*/Dependencies/*' -print0)
+          [[ "${#packages[@]}" == 1 ]]
+          package="${packages[0]}"
+          certificate="$(dirname "$package")/Orpheon-Dev.cer"
+          test -f "$certificate"
+          unzip -p "$package" AppxManifest.xml > appx-manifest.xml
+          version="$(python3 -c 'import xml.etree.ElementTree as E; print(E.parse("appx-manifest.xml").find("{*}Identity").attrib["Version"])')"
+          mkdir -p install/Dependencies release
+          cp "$package" Orpheon-Xbox-Dev-x64.appx
+          cp Orpheon-Xbox-Dev-x64.appx "$certificate" install/ release/
+          for notice in LICENSE THIRD_PARTY_NOTICES.md; do
+            [[ -f "$(dirname "$package")/$notice" ]] && cp "$(dirname "$package")/$notice" install/
+          done
+          if [[ -d "$(dirname "$package")/Dependencies/x64" ]]; then
+            cp -R "$(dirname "$package")/Dependencies/x64" install/Dependencies/
+            cp "$(dirname "$package")/Dependencies/x64/"*.appx release/
+          fi
+          printf 'Orpheon Xbox APPX\nInstall: Orpheon-Xbox.appx + Dependencies/ + Orpheon-Dev.cer\n' > install/LEGGIMI.txt
+          (cd install && zip -r ../Orpheon-Xbox-Install-x64.zip .)
+          cp Orpheon-Xbox-Install-x64.zip release/
+          tag="xbox-${version}"
+          title="Orpheon Xbox ${version}"
+          body="$(printf '%s\n' \
+            "## Download" \
+            "Use **Orpheon-Xbox-Install-x64.zip** (APPX + certificate + x64 dependencies)." \
+            "" \
+            "## Install on Xbox Dev Mode" \
+            "1. Open Device Portal on a PC on the same LAN" \
+            "2. Apps → Deploy Orpheon-Xbox-Dev-x64.appx" \
+            "3. Add the three Dependencies APPX if asked" \
+            "4. Trust Orpheon-Dev.cer if asked" \
+            "5. Launch from Dev Home")"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" release/* --clobber
+            gh release edit "$tag" --title "$title" --notes "$body" --latest
+          else
+            gh release create "$tag" release/* --title "$title" --notes "$body" --latest
+          fi
+          echo "Published https://github.com/${GH_REPO}/releases/tag/${tag}" >> "$GITHUB_STEP_SUMMARY"
 
   publish-package:
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_run != '' }}

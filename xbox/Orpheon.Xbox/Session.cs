@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-using System;
+using Windows.Foundation.Collections;
 using Windows.Storage;
 
 namespace Orpheon.Xbox
@@ -10,29 +10,29 @@ namespace Orpheon.Xbox
         public const string ProviderNone = "none";
         public const string ProviderYtm = "ytmusic";
 
-        private static ApplicationDataContainer Values => ApplicationData.Current.LocalSettings.Values;
+        private static IPropertySet Values => ApplicationData.Current.LocalSettings.Values;
 
         public static bool Onboarded
         {
-            get => Values["onboarded"] as bool? == true;
+            get => Values.ContainsKey("onboarded") && Values["onboarded"] is bool b && b;
             set => Values["onboarded"] = value;
         }
 
         public static string AccountProvider
         {
-            get => (Values["account_provider"] as string) ?? ProviderNone;
+            get => Values.ContainsKey("account_provider") ? (Values["account_provider"] as string) ?? ProviderNone : ProviderNone;
             set => Values["account_provider"] = value ?? ProviderNone;
         }
 
         public static bool YtmSignedIn
         {
-            get => Values["ytm_signed_in"] as bool? == true;
+            get => Values.ContainsKey("ytm_signed_in") && Values["ytm_signed_in"] is bool b && b;
             set => Values["ytm_signed_in"] = value;
         }
 
         public static string DisplayName
         {
-            get => (Values["display_name"] as string) ?? "Xbox";
+            get => Values.ContainsKey("display_name") ? (Values["display_name"] as string) ?? "Xbox" : "Xbox";
             set => Values["display_name"] = string.IsNullOrWhiteSpace(value) ? "Xbox" : value.Trim();
         }
 
