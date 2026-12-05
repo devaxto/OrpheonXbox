@@ -25,7 +25,12 @@
           <RowDefinition Height="Auto" />
           <RowDefinition Height="*" />
         </Grid.RowDefinitions>
-        <TextBlock Text="Live radio" FontSize="24" FontWeight="SemiBold" />
+        <ComboBox x:Name="BrowseSource" AutomationProperties.Name="Browse source"
+                  SelectionChanged="BrowseSourceChanged" SelectedIndex="0">
+          <ComboBoxItem Content="Live radio" />
+          <ComboBoxItem Content="Track previews" />
+          <ComboBoxItem Content="Saved streams" />
+        </ComboBox>
         <Grid Grid.Row="1" ColumnSpacing="10">
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" />
@@ -35,11 +40,11 @@
                    AutomationProperties.Name="Station name" KeyDown="StationQueryKeyDown" />
           <Button x:Name="SearchButton" Grid.Column="1" Content="Search" Click="SearchClicked" />
         </Grid>
-        <TextBlock Grid.Row="2" x:Name="RadioStatus" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
-        <ListView Grid.Row="3" x:Name="StationList" SelectionMode="None" IsItemClickEnabled="True"
-                  ItemClick="StationClicked" AutomationProperties.Name="Radio stations">
+        <TextBlock Grid.Row="2" x:Name="BrowseStatus" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+        <ListView Grid.Row="3" x:Name="BrowseResults" SelectionMode="None" IsItemClickEnabled="True"
+                  ItemClick="EntryClicked" AutomationProperties.Name="Audio results">
           <ListView.ItemTemplate>
-            <DataTemplate x:DataType="local:RadioStation">
+            <DataTemplate x:DataType="local:AudioEntry">
               <StackPanel Margin="0,5">
                 <TextBlock Text="{x:Bind Name}" FontSize="18" TextTrimming="CharacterEllipsis" />
                 <TextBlock Text="{x:Bind Details}" Foreground="#C5B9CF" TextTrimming="CharacterEllipsis" />
@@ -60,6 +65,7 @@
             </MediaPlayerElement.TransportControls>
           </MediaPlayerElement>
           <TextBlock x:Name="PlaybackStatus" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+          <Button x:Name="SaveStreamButton" Content="Save stream" IsEnabled="False" Click="SaveStreamClicked" />
           <Button Content="Open audio file" Click="OpenFileClicked" />
           <TextBox x:Name="StreamInput" PlaceholderText="https://…" InputScope="Url"
                    AutomationProperties.Name="Audio stream URL" />

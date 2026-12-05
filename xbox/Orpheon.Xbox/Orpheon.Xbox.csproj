@@ -31,6 +31,8 @@
     <Compile Include="App.xaml.cs"><DependentUpon>App.xaml</DependentUpon></Compile>
     <Compile Include="MainPage.xaml.cs"><DependentUpon>MainPage.xaml</DependentUpon></Compile>
     <Compile Include="RadioDirectory.cs" />
+    <Compile Include="TrackCatalog.cs" />
+    <Compile Include="SavedStreams.cs" />
     <AppxManifest Include="Package.appxmanifest" />
     <Content Include="Assets\*.png" />
   </ItemGroup>

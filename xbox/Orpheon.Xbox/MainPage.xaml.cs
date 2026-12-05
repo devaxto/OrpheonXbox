@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Net.Http;
 using System.Threading;
@@ -19,7 +20,13 @@ namespace Orpheon.Xbox
     public sealed partial class MainPage : Page
     {
         private readonly RadioDirectory directory = new RadioDirectory();
+        private readonly SavedStreams savedStreams = new SavedStreams();
         private CancellationTokenSource activeSearch;
+        private AudioEntry playingStream;
+
+        private enum Source { Radio, Catalog, Saved }
+
+        private Source CurrentSource => (Source)BrowseSource.SelectedIndex;
         private MediaPlayer player;
         private bool loaded;
 
@@ -52,31 +59,59 @@ namespace Orpheon.Xbox
             }
         }
 
+        private async void BrowseSourceChanged(object sender, SelectionChangedEventArgs args)
+        {
+            if (!loaded)
+                return;
+
+            var hasSearch = CurrentSource != Source.Saved;
+            StationQuery.IsEnabled = hasSearch;
+            SearchButton.IsEnabled = hasSearch;
+            StationQuery.PlaceholderText = CurrentSource == Source.Catalog ? "Track or artist" : "Station name";
+            StationQuery.Text = "";
+            BrowseResults.ItemsSource = null;
+            await SearchAsync();
+        }
+
         private async Task SearchAsync()
         {
             activeSearch?.Cancel();
+            activeSearch = null;
+            var source = CurrentSource;
+            if (source == Source.Saved)
+            {
+                var entries = savedStreams.ReadAll();
+                ShowResults(entries, "No saved streams.");
+                return;
+            }
+
+            if (source == Source.Catalog && string.IsNullOrWhiteSpace(StationQuery.Text))
+            {
+                ShowResults(null, "Search for a track or artist.");
+                return;
+            }
+
             using (var request = new CancellationTokenSource())
             {
                 activeSearch = request;
-                RadioStatus.Text = "Searching the radio directory…";
+                BrowseStatus.Text = "Searching…";
                 try
                 {
-                    var stations = await directory.SearchAsync(StationQuery.Text, request.Token);
-                    if (activeSearch != request)
-                        return;
-
-                    StationList.ItemsSource = stations;
-                    RadioStatus.Text = stations.Count == 0 ? "No stations found." : "";
+                    var entries = source == Source.Catalog
+                        ? await TrackCatalog.SearchAsync(StationQuery.Text, request.Token)
+                        : await directory.SearchAsync(StationQuery.Text, request.Token);
+                    if (activeSearch == request)
+                        ShowResults(entries, "No playable results found.");
                 }
                 catch (OperationCanceledException) when (request.IsCancellationRequested)
                 {
                     // A newer search owns the results.
                 }
-                catch (HttpRequestException error)
+                catch (Exception error) when (error is HttpRequestException || error is TaskCanceledException)
                 {
                     Debug.WriteLine(error);
                     if (activeSearch == request)
-                        RadioStatus.Text = "Radio directory unavailable. Try searching again.";
+                        ShowResults(null, "Search unavailable. Try again.");
                 }
                 finally
                 {
@@ -86,10 +121,43 @@ namespace Orpheon.Xbox
             }
         }
 
-        private void StationClicked(object sender, ItemClickEventArgs args)
+        private void ShowResults(IReadOnlyList<AudioEntry> entries, string emptyMessage)
         {
-            if (args.ClickedItem is RadioStation station)
-                Play(MediaSource.CreateFromUri(station.Stream), station.Name);
+            BrowseResults.ItemsSource = entries;
+            BrowseStatus.Text = entries == null || entries.Count == 0 ? emptyMessage : "";
+        }
+
+        private void EntryClicked(object sender, ItemClickEventArgs args)
+        {
+            if (args.ClickedItem is AudioEntry entry)
+                Play(MediaSource.CreateFromUri(entry.Stream), entry.Name, entry);
+        }
+
+        private async void SaveStreamClicked(object sender, RoutedEventArgs args)
+        {
+            if (playingStream == null || playingStream.IsPreview)
+                return;
+
+            try
+            {
+                savedStreams.Toggle(playingStream);
+                UpdateSaveButton();
+                if (CurrentSource == Source.Saved)
+                    await SearchAsync();
+            }
+            catch (Exception error)
+            {
+                Debug.WriteLine(error);
+                PlaybackStatus.Text = "Unable to update saved streams.";
+            }
+        }
+
+        private void UpdateSaveButton()
+        {
+            SaveStreamButton.IsEnabled = playingStream != null && !playingStream.IsPreview;
+            SaveStreamButton.Content = SaveStreamButton.IsEnabled && savedStreams.Contains(playingStream.Stream)
+                ? "Remove saved stream"
+                : "Save stream";
         }
 
         private void PlayStreamClicked(object sender, RoutedEventArgs args)
@@ -100,7 +168,7 @@ namespace Orpheon.Xbox
                 return;
             }
 
-            Play(MediaSource.CreateFromUri(uri), uri.Host);
+            Play(MediaSource.CreateFromUri(uri), uri.Host, new AudioEntry(uri.Host, "", uri));
         }
 
         private async void OpenFileClicked(object sender, RoutedEventArgs args)
@@ -129,7 +197,7 @@ namespace Orpheon.Xbox
             }
         }
 
-        private void Play(MediaSource source, string title)
+        private void Play(MediaSource source, string title, AudioEntry entry = null)
         {
             var item = new MediaPlaybackItem(source);
             var display = item.GetDisplayProperties();
@@ -145,6 +213,8 @@ namespace Orpheon.Xbox
             previous?.Dispose();
 
             TrackTitle.Text = title;
+            playingStream = entry;
+            UpdateSaveButton();
             PlaybackStatus.Text = "Opening audio…";
             player.Source = item;
             player.Play();

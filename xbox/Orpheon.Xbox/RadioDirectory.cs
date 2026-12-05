@@ -26,7 +26,7 @@ namespace Orpheon.Xbox
             Client.DefaultRequestHeaders.UserAgent.ParseAdd("Orpheon-Xbox/1.0");
         }
 
-        public async Task<IReadOnlyList<RadioStation>> SearchAsync(string query, CancellationToken token)
+        public async Task<IReadOnlyList<AudioEntry>> SearchAsync(string query, CancellationToken token)
         {
             var path = "/json/stations/search?hidebroken=true&limit=80&order=votes&reverse=true"
                 + "&name=" + Uri.EscapeDataString(query.Trim());
@@ -55,9 +55,9 @@ namespace Orpheon.Xbox
             throw new HttpRequestException("The radio directory is unavailable.", failure);
         }
 
-        private static IReadOnlyList<RadioStation> ReadStations(JsonArray json)
+        private static IReadOnlyList<AudioEntry> ReadStations(JsonArray json)
         {
-            var results = new List<RadioStation>();
+            var results = new List<AudioEntry>();
             var seen = new HashSet<Uri>();
             foreach (var value in json)
             {
@@ -73,12 +73,12 @@ namespace Orpheon.Xbox
                 if (name.Length == 0 || !TryReadStream(url, out var stream) || !seen.Add(stream))
                     continue;
 
-                results.Add(new RadioStation(name, ReadText(row, "country"), stream));
+                results.Add(new AudioEntry(name, ReadText(row, "country"), stream));
             }
             return results;
         }
 
-        private static string ReadText(JsonObject row, string property)
+        internal static string ReadText(JsonObject row, string property)
         {
             return row.TryGetValue(property, out var value) && value.ValueType == JsonValueType.String
                 ? value.GetString()
@@ -94,17 +94,19 @@ namespace Orpheon.Xbox
         }
     }
 
-    public sealed class RadioStation
+    public sealed class AudioEntry
     {
-        public RadioStation(string name, string details, Uri stream)
+        public AudioEntry(string name, string details, Uri stream, bool isPreview = false)
         {
             Name = name;
             Details = details;
             Stream = stream;
+            IsPreview = isPreview;
         }
 
         public string Name { get; }
         public string Details { get; }
         public Uri Stream { get; }
+        public bool IsPreview { get; }
     }
 }
