@@ -37,6 +37,8 @@
     <Compile Include="LyricsCatalog.cs" />
     <Compile Include="LyricTimeline.cs" />
     <Compile Include="MainPage.Lyrics.cs" />
+    <Compile Include="MainPage.Playlists.cs" />
+    <Compile Include="Playlists.cs" />
     <AppxManifest Include="Package.appxmanifest" />
     <Content Include="Assets\*.png" />
   </ItemGroup>

@@ -25,10 +25,12 @@ namespace Orpheon.Xbox
         private CancellationTokenSource activeSearch;
         private AudioEntry playingStream;
         private IReadOnlyList<StorageFile> fileQueue = Array.Empty<StorageFile>();
+        private IReadOnlyList<AudioEntry> streamQueue = Array.Empty<AudioEntry>();
         private int queueIndex = -1;
+        private int QueueCount => fileQueue.Count > 0 ? fileQueue.Count : streamQueue.Count;
 
 
-        private enum Source { Radio, Catalog, Saved }
+        private enum Source { Radio, Catalog, Saved, Playlists }
 
         private Source CurrentSource => (Source)BrowseSource.SelectedIndex;
         private MediaPlayer player;
@@ -69,12 +71,15 @@ namespace Orpheon.Xbox
             if (!loaded)
                 return;
 
-            var hasSearch = CurrentSource != Source.Saved;
+            var hasSearch = CurrentSource == Source.Radio || CurrentSource == Source.Catalog;
+            SearchControls.Visibility = hasSearch ? Visibility.Visible : Visibility.Collapsed;
+            PlaylistPicker.Visibility = CurrentSource == Source.Playlists ? Visibility.Visible : Visibility.Collapsed;
             StationQuery.IsEnabled = hasSearch;
             SearchButton.IsEnabled = hasSearch;
             StationQuery.PlaceholderText = CurrentSource == Source.Catalog ? "Track or artist" : "Station name";
             StationQuery.Text = "";
             BrowseResults.ItemsSource = null;
+            UpdatePlaylistButtons();
             await SearchAsync();
         }
 
@@ -83,6 +88,12 @@ namespace Orpheon.Xbox
             activeSearch?.Cancel();
             activeSearch = null;
             var source = CurrentSource;
+            if (source == Source.Playlists)
+            {
+                RefreshPlaylistPicker();
+                return;
+            }
+
             if (source == Source.Saved)
             {
                 var entries = savedStreams.ReadAll();
@@ -134,8 +145,25 @@ namespace Orpheon.Xbox
 
         private void EntryClicked(object sender, ItemClickEventArgs args)
         {
-            if (args.ClickedItem is AudioEntry entry)
-                PlayStream(entry);
+            if (!(args.ClickedItem is AudioEntry entry))
+                return;
+
+            if (CurrentSource == Source.Playlists && PlaylistPicker.SelectedItem is string name)
+            {
+                var entries = playlists.Read(name);
+                for (var index = 0; index < entries.Count; index++)
+                {
+                    if (entries[index].Stream != entry.Stream)
+                        continue;
+
+                    fileQueue = Array.Empty<StorageFile>();
+                    streamQueue = entries;
+                    PlayQueueAt(index);
+                    return;
+                }
+            }
+
+            PlayStream(entry);
         }
 
         private async void SaveStreamClicked(object sender, RoutedEventArgs args)
@@ -190,7 +218,8 @@ namespace Orpheon.Xbox
                 if (files.Count > 0)
                 {
                     fileQueue = files;
-                    PlayFileAt(0);
+                    streamQueue = Array.Empty<AudioEntry>();
+                    PlayQueueAt(0);
                 }
             }
             catch (Exception error)
@@ -207,22 +236,30 @@ namespace Orpheon.Xbox
 
         private void PreviousTrackClicked(object sender, RoutedEventArgs args)
         {
-            PlayFileAt(queueIndex - 1);
+            PlayQueueAt(queueIndex - 1);
             if (!PreviousTrackButton.IsEnabled && NextTrackButton.IsEnabled)
                 NextTrackButton.Focus(FocusState.Programmatic);
         }
 
         private void NextTrackClicked(object sender, RoutedEventArgs args)
         {
-            PlayFileAt(queueIndex + 1);
+            PlayQueueAt(queueIndex + 1);
             if (!NextTrackButton.IsEnabled && PreviousTrackButton.IsEnabled)
                 PreviousTrackButton.Focus(FocusState.Programmatic);
         }
 
-        private void PlayFileAt(int index)
+        private void PlayQueueAt(int index)
         {
-            if (index < 0 || index >= fileQueue.Count)
+            if (index < 0 || index >= QueueCount)
                 return;
+
+            if (fileQueue.Count == 0)
+            {
+                var entry = streamQueue[index];
+                queueIndex = index;
+                Play(MediaSource.CreateFromUri(entry.Stream), entry.Name, entry);
+                return;
+            }
 
             var file = fileQueue[index];
             try
@@ -241,6 +278,7 @@ namespace Orpheon.Xbox
         private void PlayStream(AudioEntry entry)
         {
             fileQueue = Array.Empty<StorageFile>();
+            streamQueue = Array.Empty<AudioEntry>();
             queueIndex = -1;
             Play(MediaSource.CreateFromUri(entry.Stream), entry.Name, entry);
         }
@@ -264,10 +302,11 @@ namespace Orpheon.Xbox
             TrackTitle.Text = title;
             playingStream = entry;
             UpdateSaveButton();
-            QueueControls.Visibility = fileQueue.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+            UpdatePlaylistButtons();
+            QueueControls.Visibility = QueueCount > 1 ? Visibility.Visible : Visibility.Collapsed;
             PreviousTrackButton.IsEnabled = queueIndex > 0;
-            NextTrackButton.IsEnabled = queueIndex >= 0 && queueIndex + 1 < fileQueue.Count;
-            QueuePosition.Text = queueIndex < 0 ? "" : $"{queueIndex + 1} / {fileQueue.Count}";
+            NextTrackButton.IsEnabled = queueIndex >= 0 && queueIndex + 1 < QueueCount;
+            QueuePosition.Text = queueIndex < 0 ? "" : $"{queueIndex + 1} / {QueueCount}";
             PlaybackStatus.Text = "Opening audio…";
             ResetLyrics();
             OpenLyricsButton.IsEnabled = entry?.IsPreview != true;
@@ -282,7 +321,7 @@ namespace Orpheon.Xbox
             await Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () =>
             {
                 if (player == sender && queueIndex >= 0)
-                    PlayFileAt(queueIndex + 1);
+                    PlayQueueAt(queueIndex + 1);
             });
         }
 

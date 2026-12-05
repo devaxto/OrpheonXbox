@@ -30,8 +30,9 @@
           <ComboBoxItem Content="Live radio" />
           <ComboBoxItem Content="Track previews" />
           <ComboBoxItem Content="Saved streams" />
+          <ComboBoxItem Content="Playlists" />
         </ComboBox>
-        <Grid Grid.Row="1" ColumnSpacing="10">
+        <Grid Grid.Row="1" x:Name="SearchControls" ColumnSpacing="10">
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" />
             <ColumnDefinition Width="Auto" />
@@ -40,6 +41,8 @@
                    AutomationProperties.Name="Station name" KeyDown="StationQueryKeyDown" />
           <Button x:Name="SearchButton" Grid.Column="1" Content="Search" Click="SearchClicked" />
         </Grid>
+        <ComboBox Grid.Row="1" x:Name="PlaylistPicker" Header="Playlist"
+                  SelectionChanged="PlaylistChanged" Visibility="Collapsed" />
         <TextBlock Grid.Row="2" x:Name="BrowseStatus" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
         <ListView Grid.Row="3" x:Name="BrowseResults" SelectionMode="None" IsItemClickEnabled="True"
                   ItemClick="EntryClicked" AutomationProperties.Name="Audio results">
@@ -78,6 +81,8 @@
           <Button x:Name="ShowLyricsButton" Content="Show full lyrics" Visibility="Collapsed" Click="ShowLyricsClicked" />
           <Button x:Name="OpenLyricsButton" Content="Open LRC" IsEnabled="False" Click="OpenLyricsClicked" />
           <Button x:Name="SaveStreamButton" Content="Save stream" IsEnabled="False" Click="SaveStreamClicked" />
+          <Button x:Name="AddToPlaylistButton" Content="Add to playlist" IsEnabled="False" Click="AddToPlaylistClicked" />
+          <Button x:Name="RemoveFromPlaylistButton" Content="Remove from playlist" Visibility="Collapsed" Click="RemoveFromPlaylistClicked" />
           <Button Content="Open audio files" Click="OpenFileClicked" />
           <TextBox x:Name="StreamInput" PlaceholderText="https://…" InputScope="Url"
                    AutomationProperties.Name="Audio stream URL" />
