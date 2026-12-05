@@ -10,13 +10,30 @@ Orpheon derives from [Myspoti](https://github.com/kota-zo/myspoti) / [Orpheon](h
 
 ## Install the APPX on Xbox
 
-1. On the Xbox, enable **Dev Mode** and open the **Xbox Device Portal** in a browser.
+1. On the Xbox, enable **Dev Mode** and open the **Xbox Device Portal** in a browser on a PC on the **same LAN** (for example `https://192.168.x.x:11443`).
 2. From this repository’s **Actions → Xbox APPX** workflow, download either:
    - `Orpheon-Xbox-Dev-x64.appx` (standalone package), or
    - `Orpheon-Xbox-Install-x64` (package + `Orpheon-Dev.cer` + framework dependencies).
-3. In the Device Portal, install the APPX. If the console asks for frameworks, install the `Dependencies/x64` packages from the install ZIP first, then the Orpheon APPX.
-4. Trust / install `Orpheon-Dev.cer` if the portal requires the development certificate.
-5. Launch **Orpheon** from Dev Home.
+3. In the Device Portal go to **Apps** → **Install app** / **Deploy**:
+   - choose the Orpheon `.appx`
+   - under dependencies, add every `.appx` in `Dependencies/x64` if prompted
+   - install `Orpheon-Dev.cer` if the portal asks for the development certificate
+4. Launch **Orpheon** from Dev Home.
+
+From a PC on the same LAN you can also push the package:
+
+```bash
+PORTAL_USER='your-user' PORTAL_PASS='your-pass' \
+  ./xbox/install-xbox-appx.sh https://192.168.1.19:11443 \
+  /path/to/Orpheon.Xbox_1.0.1.0_x64.appx
+```
+
+```powershell
+./xbox/Install-XboxAppx.ps1 -PortalUrl https://192.168.1.19:11443 -Username your-user `
+  -Password (Read-Host -AsSecureString) -AppxPath .\Orpheon.Xbox_1.0.1.0_x64.appx
+```
+
+A cloud agent cannot reach a private `192.168.*` Device Portal; run the install from your LAN.
 
 On a Windows PC, trust the certificate before sideloading the same APPX.
 
