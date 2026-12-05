@@ -31,8 +31,10 @@ namespace Orpheon.Xbox
 
 
         private enum Source { Radio, Catalog, Saved, Playlists }
+        private enum ShellTab { Home, Library, Search, NowPlaying }
 
         private Source CurrentSource => (Source)BrowseSource.SelectedIndex;
+        private ShellTab currentTab = ShellTab.Home;
         private MediaPlayer player;
         private bool loaded;
 
@@ -48,8 +50,86 @@ namespace Orpheon.Xbox
                 return;
 
             loaded = true;
+            await SelectTabAsync(ShellTab.Home);
             SearchButton.Focus(FocusState.Programmatic);
-            await SearchAsync();
+        }
+
+        private async void HomeTabClicked(object sender, RoutedEventArgs args)
+        {
+            await SelectTabAsync(ShellTab.Home);
+        }
+
+        private async void LibraryTabClicked(object sender, RoutedEventArgs args)
+        {
+            await SelectTabAsync(ShellTab.Library);
+        }
+
+        private async void SearchTabClicked(object sender, RoutedEventArgs args)
+        {
+            await SelectTabAsync(ShellTab.Search);
+        }
+
+        private async void NowPlayingTabClicked(object sender, RoutedEventArgs args)
+        {
+            await SelectTabAsync(ShellTab.NowPlaying);
+        }
+
+        private async void SavedLibraryClicked(object sender, RoutedEventArgs args)
+        {
+            await SetSourceAsync(Source.Saved);
+        }
+
+        private async void PlaylistsLibraryClicked(object sender, RoutedEventArgs args)
+        {
+            await SetSourceAsync(Source.Playlists);
+        }
+
+        private async Task SelectTabAsync(ShellTab tab)
+        {
+            currentTab = tab;
+            Style selected = (Style)Resources["TabButtonSelectedStyle"];
+            Style idle = (Style)Resources["TabButtonStyle"];
+            HomeTab.Style = tab == ShellTab.Home ? selected : idle;
+            LibraryTab.Style = tab == ShellTab.Library ? selected : idle;
+            SearchTab.Style = tab == ShellTab.Search ? selected : idle;
+            NowPlayingTab.Style = tab == ShellTab.NowPlaying ? selected : idle;
+
+            var nowPlaying = tab == ShellTab.NowPlaying;
+            BrowsePanel.Visibility = nowPlaying ? Visibility.Collapsed : Visibility.Visible;
+            Grid.SetColumnSpan(PlayerPanel, nowPlaying ? 2 : 1);
+            Grid.SetColumn(PlayerPanel, nowPlaying ? 0 : 1);
+            PlayerHeading.Text = nowPlaying ? "Now Playing" : "Now playing";
+            PlayerHeading.FontSize = nowPlaying ? 32 : 24;
+
+            if (nowPlaying)
+                return;
+
+            switch (tab)
+            {
+                case ShellTab.Home:
+                    BrowseHeading.Text = "Home";
+                    await SetSourceAsync(Source.Radio);
+                    break;
+                case ShellTab.Library:
+                    BrowseHeading.Text = "Your Library";
+                    await SetSourceAsync(Source.Saved);
+                    break;
+                case ShellTab.Search:
+                    BrowseHeading.Text = "Search";
+                    await SetSourceAsync(Source.Catalog);
+                    break;
+            }
+        }
+
+        private async Task SetSourceAsync(Source source)
+        {
+            if (BrowseSource.SelectedIndex != (int)source)
+            {
+                BrowseSource.SelectedIndex = (int)source;
+                return;
+            }
+
+            await ApplySourceAsync();
         }
 
         private async void SearchClicked(object sender, RoutedEventArgs args)
@@ -71,16 +151,32 @@ namespace Orpheon.Xbox
             if (!loaded)
                 return;
 
+            await ApplySourceAsync();
+        }
+
+        private async Task ApplySourceAsync()
+        {
             var hasSearch = CurrentSource == Source.Radio || CurrentSource == Source.Catalog;
+            var library = CurrentSource == Source.Saved || CurrentSource == Source.Playlists;
             SearchControls.Visibility = hasSearch ? Visibility.Visible : Visibility.Collapsed;
+            LibraryControls.Visibility = library ? Visibility.Visible : Visibility.Collapsed;
             PlaylistPicker.Visibility = CurrentSource == Source.Playlists ? Visibility.Visible : Visibility.Collapsed;
             StationQuery.IsEnabled = hasSearch;
             SearchButton.IsEnabled = hasSearch;
             StationQuery.PlaceholderText = CurrentSource == Source.Catalog ? "Track or artist" : "Station name";
             StationQuery.Text = "";
             BrowseResults.ItemsSource = null;
+            UpdateLibraryButtons();
             UpdatePlaylistButtons();
             await SearchAsync();
+        }
+
+        private void UpdateLibraryButtons()
+        {
+            Style selected = (Style)Resources["TabButtonSelectedStyle"];
+            Style idle = (Style)Resources["TabButtonStyle"];
+            SavedLibraryButton.Style = CurrentSource == Source.Saved ? selected : idle;
+            PlaylistsLibraryButton.Style = CurrentSource == Source.Playlists ? selected : idle;
         }
 
         private async Task SearchAsync()
@@ -314,6 +410,8 @@ namespace Orpheon.Xbox
             player.Play();
             if (file != null || entry?.IsPreview == true)
                 _ = LoadLyricsAsync(file, entry);
+            if (currentTab != ShellTab.NowPlaying)
+                _ = SelectTabAsync(ShellTab.NowPlaying);
         }
 
         private async void MediaEnded(MediaPlayer sender, object args)
