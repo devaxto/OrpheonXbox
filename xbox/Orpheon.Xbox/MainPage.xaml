@@ -1,0 +1,351 @@
+<Page x:Class="Orpheon.Xbox.MainPage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:local="using:Orpheon.Xbox"
+      XYFocusKeyboardNavigation="Enabled"
+      Loaded="PageLoaded"
+      Background="#121212">
+  <Page.Resources>
+    <Style x:Key="TabButtonStyle" TargetType="Button">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="#B3B3B3" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="18,8" />
+      <Setter Property="FontSize" Value="15" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="MinWidth" Value="0" />
+    </Style>
+    <Style x:Key="TabButtonSelectedStyle" TargetType="Button" BasedOn="{StaticResource TabButtonStyle}">
+      <Setter Property="Background" Value="#2A2A2E" />
+      <Setter Property="Foreground" Value="White" />
+    </Style>
+    <Style x:Key="PillButtonStyle" TargetType="Button">
+      <Setter Property="Background" Value="#242428" />
+      <Setter Property="Foreground" Value="#E0E0E0" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="14,7" />
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="MinWidth" Value="0" />
+    </Style>
+    <Style x:Key="PillButtonSelectedStyle" TargetType="Button" BasedOn="{StaticResource PillButtonStyle}">
+      <Setter Property="Background" Value="#1DB954" />
+      <Setter Property="Foreground" Value="#0E0E10" />
+    </Style>
+    <Style x:Key="AccentButtonStyle" TargetType="Button">
+      <Setter Property="Background" Value="#1DB954" />
+      <Setter Property="Foreground" Value="#0E0E10" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="18,9" />
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="FontWeight" Value="Bold" />
+    </Style>
+    <Style x:Key="SubtleButtonStyle" TargetType="Button">
+      <Setter Property="Background" Value="#28282D" />
+      <Setter Property="Foreground" Value="White" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="14,8" />
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+  </Page.Resources>
+
+  <Grid>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+    </Grid.RowDefinitions>
+
+    <!-- Top Navigation Bar -->
+    <Grid Padding="40,18,40,10" Background="#161618">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="Auto" />
+        <ColumnDefinition Width="*" />
+        <ColumnDefinition Width="Auto" />
+      </Grid.ColumnDefinitions>
+      <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+        <Image Width="36" Height="36" Source="Assets/Square44x44Logo.png" />
+        <TextBlock Text="Orpheon" FontSize="26" FontWeight="Bold" VerticalAlignment="Center" Foreground="White" />
+      </StackPanel>
+      <Border Grid.Column="1" HorizontalAlignment="Center" Background="#1F1F23" CornerRadius="22" Padding="5,4">
+        <StackPanel Orientation="Horizontal" Spacing="4">
+          <Button x:Name="HomeTab" Content="Home" Click="HomeTabClicked" Style="{StaticResource TabButtonSelectedStyle}" />
+          <Button x:Name="LibraryTab" Content="Your Library" Click="LibraryTabClicked" Style="{StaticResource TabButtonStyle}" />
+          <Button x:Name="SearchTab" Content="Search" Click="SearchTabClicked" Style="{StaticResource TabButtonStyle}" />
+          <Button x:Name="ExtensionsTab" Content="Extensions" Click="ExtensionsTabClicked" Style="{StaticResource TabButtonStyle}" />
+          <Button x:Name="NowPlayingTab" Content="Now Playing" Click="NowPlayingTabClicked" Style="{StaticResource TabButtonStyle}" />
+        </StackPanel>
+      </Border>
+      <TextBlock x:Name="AccountBadge" Grid.Column="2" VerticalAlignment="Center" Foreground="#B3B3B3" FontSize="13" />
+    </Grid>
+
+    <!-- Main Content Split -->
+    <Grid Grid.Row="1" Padding="40,14,40,24" ColumnSpacing="24">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="3*" />
+        <ColumnDefinition Width="2*" />
+      </Grid.ColumnDefinitions>
+
+      <!-- Left: Browse / Library / Search / Extensions -->
+      <Grid x:Name="BrowsePanel" RowSpacing="12">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Heading + Context Actions -->
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <Button x:Name="BackButton" Content="← Back" Click="BackClicked" Style="{StaticResource SubtleButtonStyle}"
+                  Visibility="Collapsed" Margin="0,0,12,0" VerticalAlignment="Center" />
+          <TextBlock x:Name="BrowseHeading" Grid.Column="1" Text="Home" FontSize="30" FontWeight="Bold"
+                     Foreground="White" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+          <StackPanel x:Name="ContextActions" Grid.Column="2" Orientation="Horizontal" Spacing="8" Visibility="Collapsed">
+            <Button x:Name="PlayAllButton" Content="▶ Play All" Click="PlayAllClicked" Style="{StaticResource AccentButtonStyle}" />
+            <Button x:Name="ShuffleAllButton" Content="⇄ Shuffle" Click="ShuffleAllClicked" Style="{StaticResource SubtleButtonStyle}" />
+            <Button x:Name="SaveContextButton" Content="+ Save" Click="SaveContextClicked" Style="{StaticResource SubtleButtonStyle}" />
+          </StackPanel>
+        </Grid>
+
+        <!-- Sub-bar: Home Pills / Library Pills / Search Bar / Extensions Controls -->
+        <StackPanel Grid.Row="1" Spacing="8">
+          <StackPanel x:Name="HomePills" Orientation="Horizontal" Spacing="8" Visibility="Visible">
+            <Button x:Name="HomeTracksPill" Content="Top Tracks" Click="HomeFilterClicked" Tag="tracks" Style="{StaticResource PillButtonSelectedStyle}" />
+            <Button x:Name="HomeAlbumsPill" Content="Top Albums" Click="HomeFilterClicked" Tag="albums" Style="{StaticResource PillButtonStyle}" />
+            <Button x:Name="HomeArtistsPill" Content="Top Artists" Click="HomeFilterClicked" Tag="artists" Style="{StaticResource PillButtonStyle}" />
+            <Button x:Name="HomePlaylistsPill" Content="Playlists" Click="HomeFilterClicked" Tag="playlists" Style="{StaticResource PillButtonStyle}" />
+            <Button x:Name="HomeRecentPill" Content="Recently Played" Click="HomeFilterClicked" Tag="recent" Style="{StaticResource PillButtonStyle}" />
+          </StackPanel>
+
+          <StackPanel x:Name="LibraryPills" Orientation="Horizontal" Spacing="8" Visibility="Collapsed">
+            <Button x:Name="LibLikedPill" Content="Liked Songs" Click="LibraryFilterClicked" Tag="liked" Style="{StaticResource PillButtonSelectedStyle}" />
+            <Button x:Name="LibPlaylistsPill" Content="Playlists" Click="LibraryFilterClicked" Tag="playlists" Style="{StaticResource PillButtonStyle}" />
+            <Button x:Name="LibAlbumsPill" Content="Albums" Click="LibraryFilterClicked" Tag="albums" Style="{StaticResource PillButtonStyle}" />
+            <Button x:Name="LibArtistsPill" Content="Artists" Click="LibraryFilterClicked" Tag="artists" Style="{StaticResource PillButtonStyle}" />
+            <Button x:Name="LibHistoryPill" Content="History" Click="LibraryFilterClicked" Tag="history" Style="{StaticResource PillButtonStyle}" />
+            <Button Content="+ New Playlist" Click="CreatePlaylistClicked" Style="{StaticResource SubtleButtonStyle}" />
+            <Button Content="Local Files" Click="OpenFileClicked" Style="{StaticResource SubtleButtonStyle}" />
+          </StackPanel>
+
+          <StackPanel x:Name="SearchControls" Spacing="8" Visibility="Collapsed">
+            <Grid ColumnSpacing="10">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+              </Grid.ColumnDefinitions>
+              <TextBox x:Name="SearchQuery" PlaceholderText="Search songs, artists, albums, playlists" MaxLength="120"
+                       KeyDown="SearchQueryKeyDown" Background="#242428" Foreground="White" BorderThickness="0" Padding="12,10" />
+              <Button x:Name="SearchButton" Grid.Column="1" Content="Search" Click="SearchClicked"
+                      Style="{StaticResource AccentButtonStyle}" MinWidth="110" />
+            </Grid>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Button x:Name="SearchAllPill" Content="All" Click="SearchFilterClicked" Tag="all" Style="{StaticResource PillButtonSelectedStyle}" />
+              <Button x:Name="SearchTrackPill" Content="Songs" Click="SearchFilterClicked" Tag="track" Style="{StaticResource PillButtonStyle}" />
+              <Button x:Name="SearchAlbumPill" Content="Albums" Click="SearchFilterClicked" Tag="album" Style="{StaticResource PillButtonStyle}" />
+              <Button x:Name="SearchArtistPill" Content="Artists" Click="SearchFilterClicked" Tag="artist" Style="{StaticResource PillButtonStyle}" />
+              <Button x:Name="SearchPlaylistPill" Content="Playlists" Click="SearchFilterClicked" Tag="playlist" Style="{StaticResource PillButtonStyle}" />
+            </StackPanel>
+          </StackPanel>
+
+          <StackPanel x:Name="ExtensionsControls" Spacing="10" Visibility="Collapsed">
+            <Grid ColumnSpacing="10">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+              </Grid.ColumnDefinitions>
+              <TextBox x:Name="InstallRepoBox" PlaceholderText="GitHub repo (owner/name) to install audio/lyrics extension"
+                       Background="#242428" Foreground="White" BorderThickness="0" Padding="12,10" />
+              <Button Grid.Column="1" Content="Install" Click="InstallExtensionClicked" Style="{StaticResource AccentButtonStyle}" />
+              <Button Grid.Column="2" Content="Pass QR" Click="ReceivePassClicked" Style="{StaticResource SubtleButtonStyle}" />
+              <Button Grid.Column="3" Content="Account" Click="OpenLoginClicked" Style="{StaticResource SubtleButtonStyle}" />
+            </Grid>
+          </StackPanel>
+        </StackPanel>
+
+        <TextBlock Grid.Row="2" x:Name="BrowseStatus" TextWrapping="Wrap" Foreground="#B3B3B3" FontSize="13"
+                   AutomationProperties.LiveSetting="Polite" />
+
+        <!-- Catalog Grid -->
+        <GridView Grid.Row="3" x:Name="BrowseResults" SelectionMode="None" IsItemClickEnabled="True"
+                  ItemClick="ItemClicked" AutomationProperties.Name="Results">
+          <GridView.ItemContainerStyle>
+            <Style TargetType="GridViewItem">
+              <Setter Property="Margin" Value="0,0,14,14" />
+              <Setter Property="Width" Value="192" />
+              <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            </Style>
+          </GridView.ItemContainerStyle>
+          <GridView.ItemTemplate>
+            <DataTemplate x:DataType="local:CatalogItem">
+              <Border Background="#18181B" CornerRadius="10" Padding="10">
+                <StackPanel Spacing="8">
+                  <Border Height="164" CornerRadius="6" Background="#28282D">
+                    <Image Source="{x:Bind CoverUrl}" Stretch="UniformToFill" />
+                  </Border>
+                  <TextBlock Text="{x:Bind Title}" FontSize="15" FontWeight="SemiBold" Foreground="White"
+                             TextTrimming="CharacterEllipsis" MaxLines="1" />
+                  <TextBlock Text="{x:Bind Details}" Foreground="#B3B3B3" FontSize="12"
+                             TextTrimming="CharacterEllipsis" MaxLines="1" />
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </GridView.ItemTemplate>
+        </GridView>
+
+        <!-- Playlists List -->
+        <ListView Grid.Row="3" x:Name="PlaylistResults" Visibility="Collapsed" SelectionMode="None"
+                  IsItemClickEnabled="True" ItemClick="PlaylistClicked">
+          <ListView.ItemTemplate>
+            <DataTemplate x:DataType="local:PlaylistInfo">
+              <Grid Padding="12,10" Background="#18181B" Margin="0,0,0,8">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Spacing="2">
+                  <TextBlock Text="{x:Bind Name}" FontSize="17" FontWeight="SemiBold" Foreground="White" />
+                  <TextBlock Text="{x:Bind TrackCountLabel}" Foreground="#B3B3B3" FontSize="13" />
+                </StackPanel>
+                <Button Grid.Column="1" Content="Delete" Tag="{x:Bind Id}" Click="DeletePlaylistClicked"
+                        Style="{StaticResource SubtleButtonStyle}" VerticalAlignment="Center" />
+              </Grid>
+            </DataTemplate>
+          </ListView.ItemTemplate>
+        </ListView>
+
+        <!-- Extensions List -->
+        <ListView Grid.Row="3" x:Name="ExtensionResults" Visibility="Collapsed" SelectionMode="None">
+          <ListView.ItemTemplate>
+            <DataTemplate x:DataType="local:ExtensionInfo">
+              <Grid Padding="12,10" Background="#18181B" Margin="0,0,0,8">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Spacing="2" VerticalAlignment="Center">
+                  <TextBlock Text="{x:Bind Name}" FontSize="17" FontWeight="SemiBold" Foreground="White" />
+                  <TextBlock Text="{x:Bind Line}" Foreground="#B3B3B3" FontSize="13" />
+                </StackPanel>
+                <Button Grid.Column="1" Content="{x:Bind ToggleLabel}" Tag="{x:Bind Id}" Click="ToggleExtensionClicked"
+                        Style="{StaticResource SubtleButtonStyle}" Margin="0,0,8,0" />
+                <Button Grid.Column="2" Content="Remove" Tag="{x:Bind Id}" Click="RemoveExtensionClicked"
+                        Style="{StaticResource SubtleButtonStyle}" />
+              </Grid>
+            </DataTemplate>
+          </ListView.ItemTemplate>
+        </ListView>
+      </Grid>
+
+      <!-- Right (or Fullscreen): Now Playing + Queue + Lyrics -->
+      <Border x:Name="PlayerPanel" Grid.Column="1" Background="#18181B" CornerRadius="16" Padding="22">
+        <ScrollViewer HorizontalScrollMode="Disabled" IsTabStop="False">
+          <StackPanel Spacing="12">
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+              </Grid.ColumnDefinitions>
+              <TextBlock x:Name="PlayerHeading" Text="Now Playing" FontSize="22" FontWeight="Bold" Foreground="White" VerticalAlignment="Center" />
+              <Border x:Name="QualityBadge" Grid.Column="1" Background="#28282D" CornerRadius="10" Padding="10,4" Visibility="Collapsed">
+                <TextBlock x:Name="QualityBadgeText" FontSize="11" FontWeight="Bold" Foreground="#1DB954" />
+              </Border>
+            </Grid>
+
+            <!-- Album Art + Track Info -->
+            <Grid ColumnSpacing="14">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+              </Grid.ColumnDefinitions>
+              <Border x:Name="CoverFrame" Width="112" Height="112" CornerRadius="10" Background="#28282D">
+                <Image x:Name="TrackCover" Stretch="UniformToFill" />
+              </Border>
+              <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
+                <TextBlock x:Name="TrackTitle" Text="Pick a song to play" FontSize="20"
+                           FontWeight="Bold" Foreground="White" TextWrapping="Wrap" MaxLines="2" />
+                <TextBlock x:Name="TrackSubtitle" Foreground="#B3B3B3" FontSize="14" TextWrapping="Wrap" MaxLines="1" />
+                <TextBlock x:Name="TrackAlbum" Foreground="#888888" FontSize="12" TextWrapping="Wrap" MaxLines="1" />
+                <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,6,0,0">
+                  <Button x:Name="LikeButton" Content="♡ Like" Click="LikeCurrentClicked" Style="{StaticResource SubtleButtonStyle}" IsEnabled="False" />
+                  <Button x:Name="AddToPlaylistButton" Content="+ Playlist" Click="AddCurrentToPlaylistClicked" Style="{StaticResource SubtleButtonStyle}" IsEnabled="False" />
+                  <Button x:Name="AddToQueueButton" Content="+ Queue" Click="AddCurrentToQueueClicked" Style="{StaticResource SubtleButtonStyle}" IsEnabled="False" />
+                </StackPanel>
+              </StackPanel>
+            </Grid>
+
+            <!-- Hidden MediaPlayerElement (drives audio & SMTC) -->
+            <MediaPlayerElement x:Name="PlayerElement" Height="0" Width="0" AreTransportControlsEnabled="False" />
+
+            <!-- Seek Bar -->
+            <StackPanel Spacing="2">
+              <Slider x:Name="SeekSlider" Minimum="0" Maximum="100" Value="0" IsEnabled="False"
+                      PointerCaptureLost="SeekSliderReleased" KeyUp="SeekSliderKeyUp" />
+              <Grid>
+                <TextBlock x:Name="ElapsedTimeText" Text="0:00" FontSize="11" Foreground="#B3B3B3" HorizontalAlignment="Left" />
+                <TextBlock x:Name="TotalTimeText" Text="0:00" FontSize="11" Foreground="#B3B3B3" HorizontalAlignment="Right" />
+              </Grid>
+            </StackPanel>
+
+            <!-- Transport Controls -->
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="10">
+              <Button x:Name="ShuffleButton" Content="⇄" Click="ShuffleToggleClicked" Style="{StaticResource SubtleButtonStyle}" ToolTipService.ToolTip="Shuffle" />
+              <Button x:Name="PrevButton" Content="⏮" Click="PrevClicked" Style="{StaticResource SubtleButtonStyle}" ToolTipService.ToolTip="Previous" />
+              <Button x:Name="PlayPauseButton" Content="▶" Click="PlayPauseClicked" Style="{StaticResource AccentButtonStyle}" MinWidth="64" />
+              <Button x:Name="NextButton" Content="⏭" Click="NextClicked" Style="{StaticResource SubtleButtonStyle}" ToolTipService.ToolTip="Next" />
+              <Button x:Name="RepeatButton" Content="↻" Click="RepeatToggleClicked" Style="{StaticResource SubtleButtonStyle}" ToolTipService.ToolTip="Repeat" />
+            </StackPanel>
+
+            <TextBlock x:Name="PlaybackStatus" TextWrapping="Wrap" Foreground="#B3B3B3" FontSize="12"
+                       AutomationProperties.LiveSetting="Polite" />
+
+            <!-- Lyrics Section -->
+            <Border Background="#121215" CornerRadius="12" Padding="14">
+              <StackPanel Spacing="6">
+                <Grid>
+                  <TextBlock Text="Lyrics" FontSize="16" FontWeight="Bold" Foreground="White" VerticalAlignment="Center" />
+                  <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="6">
+                    <Button x:Name="ShowLyricsButton" Content="Full" Visibility="Collapsed" Click="ShowLyricsClicked" Style="{StaticResource SubtleButtonStyle}" />
+                    <Button x:Name="OpenLyricsButton" Content="LRC" IsEnabled="False" Click="OpenLyricsClicked" Style="{StaticResource SubtleButtonStyle}" />
+                  </StackPanel>
+                </Grid>
+                <TextBlock x:Name="LyricsStatus" Text="No active track." TextWrapping="Wrap" Foreground="#888888" FontSize="12" />
+                <TextBlock x:Name="CurrentLyric" TextWrapping="Wrap" FontSize="20" FontWeight="Bold" Foreground="#1DB954" Visibility="Collapsed" />
+                <TextBlock x:Name="NextLyric" TextWrapping="Wrap" FontSize="14" Foreground="#B3B3B3" Visibility="Collapsed" />
+                <TextBlock x:Name="PlainLyrics" TextWrapping="Wrap" MaxLines="6" TextTrimming="CharacterEllipsis" Foreground="#E0E0E0" Visibility="Collapsed" />
+              </StackPanel>
+            </Border>
+
+            <!-- Queue Section -->
+            <Border Background="#121215" CornerRadius="12" Padding="14">
+              <StackPanel Spacing="6">
+                <Grid>
+                  <TextBlock x:Name="QueueHeading" Text="Queue (0)" FontSize="16" FontWeight="Bold" Foreground="White" VerticalAlignment="Center" />
+                  <Button Content="Clear" Click="ClearQueueClicked" Style="{StaticResource SubtleButtonStyle}" HorizontalAlignment="Right" />
+                </Grid>
+                <ListView x:Name="QueueList" MaxHeight="200" SelectionMode="None" IsItemClickEnabled="True" ItemClick="QueueItemClicked">
+                  <ListView.ItemTemplate>
+                    <DataTemplate x:DataType="local:CatalogItem">
+                      <StackPanel Padding="4,4">
+                        <TextBlock Text="{x:Bind Title}" FontSize="14" FontWeight="SemiBold" Foreground="White" TextTrimming="CharacterEllipsis" MaxLines="1" />
+                        <TextBlock Text="{x:Bind Subtitle}" FontSize="12" Foreground="#B3B3B3" TextTrimming="CharacterEllipsis" MaxLines="1" />
+                      </StackPanel>
+                    </DataTemplate>
+                  </ListView.ItemTemplate>
+                </ListView>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </ScrollViewer>
+      </Border>
+    </Grid>
+  </Grid>
+</Page>

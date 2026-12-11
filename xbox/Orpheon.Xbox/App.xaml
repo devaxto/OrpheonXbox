@@ -1,0 +1,9 @@
+<Application x:Class="Orpheon.Xbox.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             RequestedTheme="Dark">
+  <Application.Resources>
+    <SolidColorBrush x:Key="SystemControlHighlightAccentBrush" Color="#FF2D78" />
+    <SolidColorBrush x:Key="SystemControlFocusVisualPrimaryBrush" Color="#F2F2F5" />
+  </Application.Resources>
+</Application>

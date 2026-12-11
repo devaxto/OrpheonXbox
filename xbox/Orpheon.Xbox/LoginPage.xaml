@@ -1,0 +1,135 @@
+<Page x:Class="Orpheon.Xbox.LoginPage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      XYFocusKeyboardNavigation="Enabled"
+      Loaded="LoginPageLoaded"
+      Background="#0E0E10">
+  <Grid Padding="32,20">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+    </Grid.RowDefinitions>
+    <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,0,0,14">
+      <Image Width="40" Height="40" Source="Assets/Square44x44Logo.png" />
+      <StackPanel VerticalAlignment="Center">
+        <TextBlock Text="Orpheon" FontSize="28" FontWeight="Bold" />
+        <TextBlock Text="Xbox · Spotify &amp; Orpheon TV" Foreground="#C5B9CF" FontSize="13" />
+      </StackPanel>
+    </StackPanel>
+
+    <Grid Grid.Row="1">
+      <Grid x:Name="ChoicePanel" ColumnSpacing="20">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <Border Background="#141416" CornerRadius="16" Padding="22">
+          <StackPanel Spacing="14">
+            <TextBlock Text="Spotify" FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="#1DB954" />
+            <TextBlock Text="Sign in with your Spotify email &amp; password (Revera flow) to load your Liked Songs and Playlists." TextWrapping="Wrap" Foreground="#C5B9CF" />
+            <Button x:Name="SpotifyButton" Content="Sign in to Spotify" Click="SpotifyClicked" Padding="18,12" MinWidth="160" Background="#1DB954" Foreground="#0E0E10" FontWeight="Bold" />
+          </StackPanel>
+        </Border>
+        <Border Grid.Column="1" Background="#141416" CornerRadius="16" Padding="22">
+          <StackPanel Spacing="14">
+            <TextBlock Text="YouTube Music" FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap" />
+            <TextBlock Text="Sign in with Google in the WebView, same flow as the phone account." TextWrapping="Wrap" Foreground="#C5B9CF" />
+            <Button Content="Sign in" Click="YtmClicked" Padding="18,12" MinWidth="160" />
+          </StackPanel>
+        </Border>
+        <Border Grid.Column="2" Background="#141416" CornerRadius="16" Padding="22">
+          <StackPanel Spacing="14">
+            <TextBlock Text="Receive from phone" FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap" />
+            <TextBlock Text="Scan this Xbox QR from Orpheon on your phone (Send to another device) on the same Wi‑Fi. Brings settings and extensions." TextWrapping="Wrap" Foreground="#C5B9CF" />
+            <Button Content="Show Pass QR" Click="PassClicked" Padding="18,12" MinWidth="160" />
+          </StackPanel>
+        </Border>
+        <Border Grid.Column="3" Background="#141416" CornerRadius="16" Padding="22">
+          <StackPanel Spacing="14">
+            <TextBlock Text="Continue without account" FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap" />
+            <TextBlock Text="Like Android TV: open the app, then install or pass audio-source extensions." TextWrapping="Wrap" Foreground="#C5B9CF" />
+            <Button Content="Continue" Click="ContinueNoneClicked" Padding="18,12" MinWidth="160" />
+          </StackPanel>
+        </Border>
+      </Grid>
+
+      <Grid x:Name="SpotifyPanel" Visibility="Collapsed">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="*" />
+          <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <TextBlock Text="Sign in to Spotify" FontSize="24" FontWeight="Bold" Margin="0,0,0,8" />
+        <Grid Grid.Row="1" ColumnSpacing="16">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="320" />
+            <ColumnDefinition Width="*" />
+          </Grid.ColumnDefinitions>
+          <Border Background="#141416" CornerRadius="14" Padding="14">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollMode="Disabled">
+              <StackPanel Spacing="8" HorizontalAlignment="Center">
+                <TextBlock Text="Scan QR (Phone / PC)" FontSize="16" FontWeight="Bold" Foreground="#1DB954" HorizontalAlignment="Center" />
+                <Border Background="White" Padding="10" CornerRadius="10" HorizontalAlignment="Center">
+                  <Image x:Name="SpotifyQr" Width="168" Height="168" Stretch="Uniform" />
+                </Border>
+                <TextBlock x:Name="SpotifyQrUrl" FontSize="13" IsTextSelectionEnabled="True" TextWrapping="Wrap" Foreground="White" HorizontalAlignment="Center" />
+                <TextBlock Text="Open this URL on phone/PC (same Wi‑Fi) to connect Spotify." FontSize="11" TextWrapping="Wrap" Foreground="#B3B3B3" TextAlignment="Center" />
+              </StackPanel>
+            </ScrollViewer>
+          </Border>
+          <Border Grid.Column="1" Background="#141416" CornerRadius="14" Padding="18">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollMode="Disabled">
+              <StackPanel Spacing="10">
+                <TextBlock Text="Sign in with Microsoft Edge (Chromium)" FontSize="18" FontWeight="Bold" Foreground="#1DB954" TextWrapping="Wrap" />
+                <TextBlock Text="Xbox's built-in WebView is EdgeHTML 18, which Spotify blocks. Use Microsoft Edge on Xbox instead:" FontSize="12" TextWrapping="Wrap" Foreground="#C5B9CF" />
+                <TextBlock Text="1. In developer.spotify.com/dashboard create an app with Redirect URI: http://127.0.0.1:8888/callback" FontSize="12" TextWrapping="Wrap" Foreground="#B3B3B3" />
+                <TextBox x:Name="SpotifyClientIdBox" PlaceholderText="Paste your Spotify App Client ID" Background="#242428" Foreground="White" BorderThickness="0" Padding="10,8" />
+                <Button Content="Open Microsoft Edge to Sign In →" Click="SpotifyEdgeLoginClicked" Background="#1DB954" Foreground="#0E0E10" FontWeight="Bold" Padding="16,10" />
+                <TextBlock Text="2. Log in with your Spotify email &amp; password in Edge — it redirects back here automatically." FontSize="12" TextWrapping="Wrap" Foreground="#B3B3B3" />
+              </StackPanel>
+            </ScrollViewer>
+          </Border>
+        </Grid>
+        <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="12" Margin="0,10,0,0">
+          <Button x:Name="SpotifyBackButton" Content="← Back" Click="BackToChoiceClicked" Padding="14,8" />
+          <Button Content="Reload" Click="SpotifyReloadClicked" Padding="14,8" />
+          <Button Content="Enter App Without Account →" Click="ContinueNoneClicked" Padding="14,8" Background="#1DB954" Foreground="#0E0E10" FontWeight="Bold" />
+          <TextBlock x:Name="SpotifyStatus" VerticalAlignment="Center" Foreground="#C5B9CF" TextWrapping="Wrap" FontSize="12" />
+        </StackPanel>
+      </Grid>
+
+      <Grid x:Name="YtmPanel" Visibility="Collapsed">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="*" />
+          <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <TextBlock Text="Sign in to YouTube Music" FontSize="28" FontWeight="Bold" Margin="0,0,0,12" />
+        <WebView x:Name="YtmWeb" Grid.Row="1" NavigationCompleted="YtmNavigationCompleted" />
+        <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="12" Margin="0,16,0,0">
+          <Button Content="Back" Click="BackToChoiceClicked" Padding="16,10" />
+          <TextBlock x:Name="YtmStatus" VerticalAlignment="Center" Foreground="#C5B9CF" />
+        </StackPanel>
+      </Grid>
+
+      <Grid x:Name="PassPanel" Visibility="Collapsed">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="Auto" />
+          <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <Border Background="White" Padding="12" CornerRadius="12" VerticalAlignment="Center">
+          <Image x:Name="PassQr" Width="220" Height="220" Stretch="Uniform" />
+        </Border>
+        <StackPanel Grid.Column="1" Margin="28,0,0,0" VerticalAlignment="Center" Spacing="14">
+          <TextBlock Text="Receive setup from your phone" FontSize="28" FontWeight="Bold" TextWrapping="Wrap" />
+          <TextBlock Text="On the phone: Orpheon → Settings → Send to another device, then scan this code. Same Wi‑Fi required." TextWrapping="Wrap" Foreground="#C5B9CF" />
+          <TextBlock x:Name="PassInviteText" IsTextSelectionEnabled="True" TextWrapping="Wrap" FontSize="13" Foreground="#9A9A9A" />
+          <TextBlock x:Name="PassStatus" Text="Waiting for the phone…" Foreground="#C5B9CF" />
+          <Button Content="Back" Click="BackToChoiceClicked" Padding="16,10" HorizontalAlignment="Left" />
+        </StackPanel>
+      </Grid>
+    </Grid>
+  </Grid>
+</Page>
