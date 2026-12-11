@@ -24,6 +24,7 @@
     <UseDotNetNativeToolchain>true</UseDotNetNativeToolchain>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Jint" Version="4.18.2" />
     <PackageReference Include="Microsoft.NETCore.UniversalWindowsPlatform" Version="6.2.14" />
     <PackageReference Include="Portable.BouncyCastle" Version="1.9.0" />
     <PackageReference Include="ZXing.Net" Version="0.16.9" />
@@ -41,12 +42,17 @@
     <Compile Include="PassCrypto.cs" />
     <Compile Include="PassReceive.cs" />
     <Compile Include="ExtensionRegistry.cs" />
+    <Compile Include="ExtensionHost.cs" />
+    <Compile Include="ExtensionInstaller.cs" />
+    <Compile Include="AudioStreamLoader.cs" />
+    <Compile Include="LibraryStore.cs" />
     <Compile Include="QrImage.cs" />
     <Compile Include="LyricsCatalog.cs" />
     <Compile Include="LyricTimeline.cs" />
     <Compile Include="MainPage.Lyrics.cs" />
     <AppxManifest Include="Package.appxmanifest" />
     <Content Include="Assets\*.png" />
+    <Content Include="Assets\prelude.js" />
   </ItemGroup>
   <Import Project="$(MSBuildExtensionsPath)\Microsoft\WindowsXaml\v$(VisualStudioVersion)\Microsoft.Windows.UI.Xaml.CSharp.targets" />
 </Project>

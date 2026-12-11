@@ -111,26 +111,165 @@ namespace Orpheon.Xbox
             File.WriteAllText(Path.Combine(RootPath, "registry.json"), registry.Stringify());
         }
 
-        private static string ReadManifestName(string id)
+        public static string FolderOf(string id) => Path.Combine(RootPath, id);
+
+        public static JsonObject ReadManifest(string id)
         {
             try
             {
-                var path = Path.Combine(RootPath, id, "manifest.json");
+                var folder = FolderOf(id);
+                var path = Path.Combine(folder, "manifest.json");
                 if (!File.Exists(path))
                 {
-                    var zip = Path.Combine(RootPath, id, "package.zip");
+                    var zip = Path.Combine(folder, "package.zip");
                     if (File.Exists(zip))
-                        TryExtractPackage(zip, Path.Combine(RootPath, id));
+                        TryExtractPackage(zip, folder);
                 }
                 if (!File.Exists(path))
                     return null;
-                var o = JsonObject.Parse(File.ReadAllText(path));
-                return o.GetNamedString("name", id);
+                return JsonObject.Parse(File.ReadAllText(path));
             }
             catch
             {
                 return null;
             }
+        }
+
+        public static bool SetEnabled(string id, bool enabled)
+        {
+            try
+            {
+                var registryPath = Path.Combine(RootPath, "registry.json");
+                if (!File.Exists(registryPath))
+                    return false;
+                var root = JsonObject.Parse(File.ReadAllText(registryPath));
+                if (!root.ContainsKey("extensions") || root["extensions"].ValueType != JsonValueType.Array)
+                    return false;
+                var updated = new JsonArray();
+                bool changed = false;
+                foreach (var value in root["extensions"].GetArray())
+                {
+                    if (value.ValueType != JsonValueType.Object)
+                        continue;
+                    var o = value.GetObject();
+                    if (string.Equals(o.GetNamedString("id", ""), id, StringComparison.OrdinalIgnoreCase))
+                    {
+                        o["enabled"] = JsonValue.CreateBooleanValue(enabled);
+                        changed = true;
+                    }
+                    updated.Add(o);
+                }
+                if (!changed)
+                    return false;
+                root["extensions"] = updated;
+                File.WriteAllText(registryPath, root.Stringify());
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        public static bool Remove(string id)
+        {
+            try
+            {
+                var folder = FolderOf(id);
+                if (Directory.Exists(folder))
+                    Directory.Delete(folder, true);
+                var registryPath = Path.Combine(RootPath, "registry.json");
+                if (!File.Exists(registryPath))
+                    return true;
+                var root = JsonObject.Parse(File.ReadAllText(registryPath));
+                if (!root.ContainsKey("extensions") || root["extensions"].ValueType != JsonValueType.Array)
+                    return true;
+                var updated = new JsonArray();
+                foreach (var value in root["extensions"].GetArray())
+                {
+                    if (value.ValueType != JsonValueType.Object)
+                        continue;
+                    var o = value.GetObject();
+                    if (!string.Equals(o.GetNamedString("id", ""), id, StringComparison.OrdinalIgnoreCase))
+                        updated.Add(o);
+                }
+                root["extensions"] = updated;
+                File.WriteAllText(registryPath, root.Stringify());
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        public static void InstallZip(string id, byte[] zipBytes, string sourceRepo = "")
+        {
+            Directory.CreateDirectory(RootPath);
+            var folder = FolderOf(id);
+            Directory.CreateDirectory(folder);
+            var zipPath = Path.Combine(folder, "package.zip");
+            File.WriteAllBytes(zipPath, zipBytes);
+            TryExtractPackage(zipPath, folder);
+
+            var registryPath = Path.Combine(RootPath, "registry.json");
+            JsonObject root;
+            if (File.Exists(registryPath))
+            {
+                try { root = JsonObject.Parse(File.ReadAllText(registryPath)); }
+                catch { root = new JsonObject(); }
+            }
+            else
+            {
+                root = new JsonObject();
+            }
+
+            var existing = root.ContainsKey("extensions") && root["extensions"].ValueType == JsonValueType.Array
+                ? root["extensions"].GetArray()
+                : new JsonArray();
+            var updated = new JsonArray();
+            foreach (var value in existing)
+            {
+                if (value.ValueType != JsonValueType.Object)
+                    continue;
+                var o = value.GetObject();
+                if (!string.Equals(o.GetNamedString("id", ""), id, StringComparison.OrdinalIgnoreCase))
+                    updated.Add(o);
+            }
+
+            var entry = new JsonObject();
+            entry["id"] = JsonValue.CreateStringValue(id);
+            entry["enabled"] = JsonValue.CreateBooleanValue(true);
+            if (!string.IsNullOrWhiteSpace(sourceRepo))
+                entry["repo"] = JsonValue.CreateStringValue(sourceRepo);
+            var granted = new JsonArray();
+            var manifest = ReadManifest(id);
+            if (manifest != null && manifest.ContainsKey("actions") && manifest["actions"].ValueType == JsonValueType.Array)
+            {
+                foreach (var a in manifest["actions"].GetArray())
+                {
+                    if (a.ValueType == JsonValueType.Object)
+                    {
+                        var name = a.GetObject().GetNamedString("name", "");
+                        if (!string.IsNullOrWhiteSpace(name))
+                            granted.Add(JsonValue.CreateStringValue(name));
+                    }
+                    else if (a.ValueType == JsonValueType.String)
+                    {
+                        granted.Add(JsonValue.CreateStringValue(a.GetString()));
+                    }
+                }
+            }
+            entry["granted"] = granted;
+            updated.Add(entry);
+            root["extensions"] = updated;
+            File.WriteAllText(registryPath, root.Stringify());
+        }
+
+        private static string ReadManifestName(string id)
+        {
+            var o = ReadManifest(id);
+            return o?.GetNamedString("name", id);
         }
 
         private static void TryExtractPackage(string zipPath, string folder)

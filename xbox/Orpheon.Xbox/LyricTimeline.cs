@@ -42,6 +42,16 @@ namespace Orpheon.Xbox
             return low - 1;
         }
 
+        public static LyricTimeline FromTimedLines(IEnumerable<KeyValuePair<long, string>> rows)
+        {
+            return new LyricTimeline((rows ?? Enumerable.Empty<KeyValuePair<long, string>>())
+                .GroupBy(row => row.Key)
+                .OrderBy(group => group.Key)
+                .Select(group => new KeyValuePair<long, string>(
+                    group.Key, string.Join("\n", group.Select(row => row.Value).Distinct())))
+                .ToArray());
+        }
+
         public static LyricTimeline Parse(string lrc)
         {
             var rows = new List<KeyValuePair<long, string>>();

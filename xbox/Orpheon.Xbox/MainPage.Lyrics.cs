@@ -31,7 +31,7 @@ namespace Orpheon.Xbox
             LyricsStatus.Text = "";
         }
 
-        private async Task LoadLyricsAsync(StorageFile file, CatalogItem item)
+        private async Task LoadLyricsAsync(StorageFile file, CatalogItem item, bool isPreview = false)
         {
             using (var request = new CancellationTokenSource())
             {
@@ -39,6 +39,15 @@ namespace Orpheon.Xbox
                 LyricsStatus.Text = "Looking up lyrics…";
                 try
                 {
+                    if (file == null && item != null)
+                    {
+                        var extJson = await ExtensionHost.ResolveLyricsAsync(item, request.Token);
+                        if (lyricsRequest != request)
+                            return;
+                        if (!string.IsNullOrWhiteSpace(extJson) && TryShowExtensionLyrics(extJson, isPreview))
+                            return;
+                    }
+
                     var title = item?.Title;
                     var artist = item?.Subtitle;
                     var album = item?.Album;
@@ -57,7 +66,7 @@ namespace Orpheon.Xbox
                     if (lyricsRequest != request)
                         return;
 
-                    if (match != null && file != null)
+                    if (match != null && !isPreview)
                     {
                         var timeline = LyricTimeline.Parse(ReadJsonText(match, "syncedLyrics"));
                         if (timeline.Count > 0)
@@ -70,13 +79,13 @@ namespace Orpheon.Xbox
                     var plain = match == null ? "" : ReadJsonText(match, "plainLyrics");
                     if (string.IsNullOrWhiteSpace(plain))
                     {
-                        LyricsStatus.Text = file == null
-                            ? "No lyrics for this preview (timing may not match)."
+                        LyricsStatus.Text = isPreview
+                            ? "No lyrics for this 30s preview."
                             : "No lyrics found. You can open an LRC file.";
                         return;
                     }
 
-                    LyricsStatus.Text = file == null ? "Lyrics · preview timing unavailable" : "Lyrics · LRCLIB";
+                    LyricsStatus.Text = isPreview ? "Lyrics · preview timing unavailable" : "Lyrics · LRCLIB";
                     PlainLyrics.Text = plain;
                     PlainLyrics.Visibility = Visibility.Visible;
                     ShowLyricsButton.Visibility = Visibility.Visible;
@@ -94,6 +103,59 @@ namespace Orpheon.Xbox
                         lyricsRequest = null;
                 }
             }
+        }
+
+        private bool TryShowExtensionLyrics(string json, bool isPreview)
+        {
+            try
+            {
+                var o = Windows.Data.Json.JsonObject.Parse(json);
+                var provider = o.GetNamedString("provider", "Extension");
+                if (o.ContainsKey("lines") && o["lines"].ValueType == Windows.Data.Json.JsonValueType.Array)
+                {
+                    var arr = o["lines"].GetArray();
+                    var rows = new System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<long, string>>();
+                    var plainLines = new System.Collections.Generic.List<string>();
+                    foreach (var el in arr)
+                    {
+                        if (el.ValueType != Windows.Data.Json.JsonValueType.Object)
+                            continue;
+                        var l = el.GetObject();
+                        var text = l.GetNamedString("text", "");
+                        plainLines.Add(text);
+                        if (l.ContainsKey("time") && l["time"].ValueType == Windows.Data.Json.JsonValueType.Number)
+                            rows.Add(new System.Collections.Generic.KeyValuePair<long, string>((long)l["time"].GetNumber(), text));
+                    }
+                    if (!isPreview && rows.Count > 0)
+                    {
+                        var timeline = LyricTimeline.FromTimedLines(rows);
+                        if (timeline.Count > 0)
+                        {
+                            ShowTimedLyrics(timeline, "Synchronized · " + provider);
+                            return true;
+                        }
+                    }
+                    if (plainLines.Count > 0)
+                    {
+                        LyricsStatus.Text = "Lyrics · " + provider;
+                        PlainLyrics.Text = string.Join("\n", plainLines);
+                        PlainLyrics.Visibility = Visibility.Visible;
+                        ShowLyricsButton.Visibility = Visibility.Visible;
+                        return true;
+                    }
+                }
+                var plain = o.GetNamedString("plain", "");
+                if (!string.IsNullOrWhiteSpace(plain))
+                {
+                    LyricsStatus.Text = "Lyrics · " + provider;
+                    PlainLyrics.Text = plain;
+                    PlainLyrics.Visibility = Visibility.Visible;
+                    ShowLyricsButton.Visibility = Visibility.Visible;
+                    return true;
+                }
+            }
+            catch { }
+            return false;
         }
 
         private static string ReadJsonText(Windows.Data.Json.JsonObject match, string key) =>
