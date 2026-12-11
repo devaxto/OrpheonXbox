@@ -17,17 +17,18 @@
     </StackPanel>
 
     <Grid Grid.Row="1">
-      <Grid x:Name="ChoicePanel" ColumnSpacing="24">
+      <Grid x:Name="ChoicePanel" ColumnSpacing="20">
         <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
           <ColumnDefinition Width="*" />
           <ColumnDefinition Width="*" />
           <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
         <Border Background="#141416" CornerRadius="16" Padding="22">
           <StackPanel Spacing="14">
-            <TextBlock Text="Continue without account" FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap" />
-            <TextBlock Text="Like Android TV: open the app, then bring extensions from your phone." TextWrapping="Wrap" Foreground="#C5B9CF" />
-            <Button Content="Continue" Click="ContinueNoneClicked" Padding="18,12" MinWidth="160" />
+            <TextBlock Text="Spotify" FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="#1DB954" />
+            <TextBlock Text="Sign in with your Spotify email &amp; password (Revera flow) to load your Liked Songs and Playlists." TextWrapping="Wrap" Foreground="#C5B9CF" />
+            <Button Content="Sign in to Spotify" Click="SpotifyClicked" Padding="18,12" MinWidth="160" Background="#1DB954" Foreground="#0E0E10" FontWeight="Bold" />
           </StackPanel>
         </Border>
         <Border Grid.Column="1" Background="#141416" CornerRadius="16" Padding="22">
@@ -44,6 +45,27 @@
             <Button Content="Show Pass QR" Click="PassClicked" Padding="18,12" MinWidth="160" />
           </StackPanel>
         </Border>
+        <Border Grid.Column="3" Background="#141416" CornerRadius="16" Padding="22">
+          <StackPanel Spacing="14">
+            <TextBlock Text="Continue without account" FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap" />
+            <TextBlock Text="Like Android TV: open the app, then install or pass audio-source extensions." TextWrapping="Wrap" Foreground="#C5B9CF" />
+            <Button Content="Continue" Click="ContinueNoneClicked" Padding="18,12" MinWidth="160" />
+          </StackPanel>
+        </Border>
+      </Grid>
+
+      <Grid x:Name="SpotifyPanel" Visibility="Collapsed">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="*" />
+          <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <TextBlock Text="Sign in to Spotify" FontSize="28" FontWeight="Bold" Margin="0,0,0,12" />
+        <WebView x:Name="SpotifyWeb" Grid.Row="1" NavigationCompleted="SpotifyNavigationCompleted" />
+        <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="12" Margin="0,16,0,0">
+          <Button Content="Back" Click="BackToChoiceClicked" Padding="16,10" />
+          <TextBlock x:Name="SpotifyStatus" VerticalAlignment="Center" Foreground="#C5B9CF" />
+        </StackPanel>
       </Grid>
 
       <Grid x:Name="YtmPanel" Visibility="Collapsed">

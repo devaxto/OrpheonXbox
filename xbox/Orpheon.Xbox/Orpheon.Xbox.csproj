@@ -21,7 +21,7 @@
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)' == 'Release'">
     <Optimize>true</Optimize>
-    <UseDotNetNativeToolchain>true</UseDotNetNativeToolchain>
+    <UseDotNetNativeToolchain>false</UseDotNetNativeToolchain>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Jint" Version="4.18.2" />
@@ -46,6 +46,7 @@
     <Compile Include="ExtensionInstaller.cs" />
     <Compile Include="AudioStreamLoader.cs" />
     <Compile Include="LibraryStore.cs" />
+    <Compile Include="SpotifyService.cs" />
     <Compile Include="QrImage.cs" />
     <Compile Include="LyricsCatalog.cs" />
     <Compile Include="LyricTimeline.cs" />

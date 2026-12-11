@@ -30,10 +30,60 @@ namespace Orpheon.Xbox
             Frame.Navigate(typeof(MainPage));
         }
 
+        private void SpotifyClicked(object sender, RoutedEventArgs e)
+        {
+            ChoicePanel.Visibility = Visibility.Collapsed;
+            PassPanel.Visibility = Visibility.Collapsed;
+            YtmPanel.Visibility = Visibility.Collapsed;
+            SpotifyPanel.Visibility = Visibility.Visible;
+            SpotifyStatus.Text = "Sign in with your Spotify email & password, then wait for open.spotify.com…";
+            SpotifyWeb.Navigate(new Uri(
+                "https://accounts.spotify.com/en/login?continue=https%3A%2F%2Fopen.spotify.com%2F"));
+        }
+
+        private async void SpotifyNavigationCompleted(WebView sender, WebViewNavigationCompletedEventArgs args)
+        {
+            var url = args.Uri?.AbsoluteUri ?? "";
+            if (!url.StartsWith("https://open.spotify.com", StringComparison.OrdinalIgnoreCase))
+                return;
+
+            SpotifyStatus.Text = "Reading Spotify session…";
+            try
+            {
+                var tokenJson = await sender.InvokeScriptAsync("eval", new[]
+                {
+                    "(function(){var x=new XMLHttpRequest();x.open('GET','/get_access_token?reason=transport&productType=web_player',false);x.send(null);return x.responseText;})()"
+                });
+                if (!string.IsNullOrWhiteSpace(tokenJson) && Windows.Data.Json.JsonObject.TryParse(tokenJson, out var obj))
+                {
+                    var accessToken = obj.GetNamedString("accessToken", "");
+                    var isAnonymous = obj.GetNamedBoolean("isAnonymous", true);
+                    if (!string.IsNullOrWhiteSpace(accessToken) && !isAnonymous)
+                    {
+                        Session.SpotifyToken = accessToken;
+                        Session.SpotifySignedIn = true;
+                        Session.CompleteOnboarding(Session.ProviderSpotify);
+                        var name = await SpotifyService.GetDisplayNameAsync(System.Threading.CancellationToken.None);
+                        if (!string.IsNullOrWhiteSpace(name))
+                            Session.DisplayName = name;
+                        SpotifyStatus.Text = "Signed in to Spotify. Opening Orpheon…";
+                        Frame.Navigate(typeof(MainPage));
+                        return;
+                    }
+                }
+                SpotifyStatus.Text = "Waiting for Spotify sign-in to complete…";
+            }
+            catch
+            {
+                SpotifyStatus.Text = "Could not read Spotify token yet. Try refreshing or signing in again.";
+            }
+        }
+
         private void YtmClicked(object sender, RoutedEventArgs e)
         {
             ChoicePanel.Visibility = Visibility.Collapsed;
             PassPanel.Visibility = Visibility.Collapsed;
+            SpotifyPanel.Visibility = Visibility.Collapsed;
             YtmPanel.Visibility = Visibility.Visible;
             YtmStatus.Text = "Complete Google sign-in, then wait for music.youtube.com…";
             YtmWeb.Navigate(new Uri(
@@ -99,6 +149,7 @@ namespace Orpheon.Xbox
         {
             pass?.Dispose();
             pass = null;
+            SpotifyPanel.Visibility = Visibility.Collapsed;
             YtmPanel.Visibility = Visibility.Collapsed;
             PassPanel.Visibility = Visibility.Collapsed;
             ChoicePanel.Visibility = Visibility.Visible;

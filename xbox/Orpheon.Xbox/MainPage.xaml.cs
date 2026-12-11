@@ -114,7 +114,9 @@ namespace Orpheon.Xbox
             if (loaded)
                 return;
             loaded = true;
-            AccountBadge.Text = Session.YtmSignedIn ? "YouTube Music" : (Session.AccountProvider == Session.ProviderNone ? "No account" : Session.DisplayName);
+            AccountBadge.Text = Session.SpotifySignedIn
+                ? "Spotify · " + Session.DisplayName
+                : (Session.YtmSignedIn ? "YouTube Music" : (Session.AccountProvider == Session.ProviderNone ? "No account" : Session.DisplayName));
             await SelectTabAsync(ShellTab.Home);
         }
 
@@ -296,7 +298,7 @@ namespace Orpheon.Xbox
             ShowLibrary();
         }
 
-        private void ShowLibrary()
+        private async void ShowLibrary()
         {
             backStack.Clear();
             currentContextItem = null;
@@ -304,7 +306,17 @@ namespace Orpheon.Xbox
             {
                 BrowseResults.Visibility = Visibility.Collapsed;
                 PlaylistResults.Visibility = Visibility.Visible;
-                var pls = LibraryStore.GetPlaylists();
+                var pls = new List<PlaylistInfo>(LibraryStore.GetPlaylists());
+                if (Session.SpotifySignedIn)
+                {
+                    BrowseStatus.Text = "Loading Spotify playlists…";
+                    try
+                    {
+                        var spPls = await SpotifyService.GetPlaylistsAsync(CancellationToken.None);
+                        pls.AddRange(spPls);
+                    }
+                    catch { }
+                }
                 PlaylistResults.ItemsSource = pls;
                 BrowseStatus.Text = pls.Count == 0
                     ? "No playlists yet. Click + New Playlist to create one."
@@ -315,24 +327,41 @@ namespace Orpheon.Xbox
 
             PlaylistResults.Visibility = Visibility.Collapsed;
             BrowseResults.Visibility = Visibility.Visible;
-            IReadOnlyList<CatalogItem> items;
+            var items = new List<CatalogItem>();
             string emptyMsg;
             switch (librarySection)
             {
                 case LibrarySection.Albums:
-                    items = LibraryStore.GetSavedAlbums();
+                    items.AddRange(LibraryStore.GetSavedAlbums());
+                    if (Session.SpotifySignedIn)
+                    {
+                        try { items.AddRange(await SpotifyService.GetSavedAlbumsAsync(CancellationToken.None)); } catch { }
+                    }
                     emptyMsg = "No saved albums yet. Open an album and click + Save.";
                     break;
                 case LibrarySection.Artists:
-                    items = LibraryStore.GetFollowedArtists();
+                    items.AddRange(LibraryStore.GetFollowedArtists());
+                    if (Session.SpotifySignedIn)
+                    {
+                        try { items.AddRange(await SpotifyService.GetFollowedArtistsAsync(CancellationToken.None)); } catch { }
+                    }
                     emptyMsg = "No followed artists yet. Open an artist and click + Follow.";
                     break;
                 case LibrarySection.History:
-                    items = LibraryStore.GetHistory();
+                    items.AddRange(LibraryStore.GetHistory());
+                    if (Session.SpotifySignedIn)
+                    {
+                        try { items.AddRange(await SpotifyService.GetRecentlyPlayedAsync(CancellationToken.None)); } catch { }
+                    }
                     emptyMsg = "No listening history yet.";
                     break;
                 default:
-                    items = LibraryStore.GetLiked();
+                    items.AddRange(LibraryStore.GetLiked());
+                    if (Session.SpotifySignedIn)
+                    {
+                        BrowseStatus.Text = "Loading Spotify Liked Songs…";
+                        try { items.AddRange(await SpotifyService.GetLikedTracksAsync(CancellationToken.None)); } catch { }
+                    }
                     emptyMsg = "No liked songs yet. Press ♡ Like on any playing track.";
                     break;
             }
@@ -359,7 +388,7 @@ namespace Orpheon.Xbox
             }
         }
 
-        private void PlaylistClicked(object sender, ItemClickEventArgs e)
+        private async void PlaylistClicked(object sender, ItemClickEventArgs e)
         {
             if (!(e.ClickedItem is PlaylistInfo pl))
                 return;
@@ -374,10 +403,17 @@ namespace Orpheon.Xbox
             BrowseResults.Visibility = Visibility.Visible;
             currentContextItem = null;
             BrowseHeading.Text = pl.Name;
-            SetBrowseItems(pl.Tracks);
-            BrowseStatus.Text = pl.Tracks.Count == 0
+            IReadOnlyList<CatalogItem> tracks = pl.Tracks;
+            if (pl.Id != null && pl.Id.StartsWith("spotify:", StringComparison.Ordinal))
+            {
+                BrowseStatus.Text = "Loading Spotify playlist…";
+                try { tracks = await SpotifyService.GetPlaylistTracksAsync(pl.Id, CancellationToken.None); }
+                catch { tracks = Array.Empty<CatalogItem>(); }
+            }
+            SetBrowseItems(tracks);
+            BrowseStatus.Text = tracks.Count == 0
                 ? "This playlist is empty. Play a song and click + Playlist to add tracks."
-                : $"{pl.Tracks.Count} track(s).";
+                : $"{tracks.Count} track(s).";
             UpdateContextBar();
         }
 
