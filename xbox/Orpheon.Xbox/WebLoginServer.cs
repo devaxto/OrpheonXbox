@@ -100,30 +100,55 @@ namespace Orpheon.Xbox
                 cred = cred.Substring("Bearer ".Length).Trim();
 
             string accessToken = null;
-            // Try as sp_dc cookie first if it doesn't look like a short bearer or if exchange succeeds
+            // 1) Try scraping <script id="session"> from open.spotify.com with Cookie: sp_dc=...
             try
             {
-                using (var req = new HttpRequestMessage(HttpMethod.Get, "https://open.spotify.com/get_access_token?reason=transport&productType=web_player"))
+                using (var req = new HttpRequestMessage(HttpMethod.Get, "https://open.spotify.com/"))
                 {
                     req.Headers.TryAddWithoutValidation("Cookie", "sp_dc=" + cred);
-                    req.Headers.TryAddWithoutValidation("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36");
+                    req.Headers.TryAddWithoutValidation("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36");
+                    req.Headers.TryAddWithoutValidation("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8");
                     using (var resp = await Http.SendAsync(req).ConfigureAwait(false))
                     {
                         if (resp.IsSuccessStatusCode)
                         {
-                            var json = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
-                            if (JsonObject.TryParse(json, out var obj))
-                            {
-                                var tok = obj.GetNamedString("accessToken", "");
-                                var anon = obj.GetNamedBoolean("isAnonymous", true);
-                                if (!string.IsNullOrWhiteSpace(tok) && !anon)
-                                    accessToken = tok;
-                            }
+                            var html = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
+                            var m = System.Text.RegularExpressions.Regex.Match(html ?? "", "\"accessToken\"\\s*:\\s*\"([^\"]+)\"");
+                            if (m.Success && !string.IsNullOrWhiteSpace(m.Groups[1].Value))
+                                accessToken = m.Groups[1].Value;
                         }
                     }
                 }
             }
             catch { }
+
+            // 2) Fallback: try /get_access_token
+            if (string.IsNullOrWhiteSpace(accessToken))
+            {
+                try
+                {
+                    using (var req = new HttpRequestMessage(HttpMethod.Get, "https://open.spotify.com/get_access_token?reason=init&productType=web-player"))
+                    {
+                        req.Headers.TryAddWithoutValidation("Cookie", "sp_dc=" + cred);
+                        req.Headers.TryAddWithoutValidation("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36");
+                        using (var resp = await Http.SendAsync(req).ConfigureAwait(false))
+                        {
+                            if (resp.IsSuccessStatusCode)
+                            {
+                                var json = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
+                                if (JsonObject.TryParse(json, out var obj))
+                                {
+                                    var tok = obj.GetNamedString("accessToken", "");
+                                    var anon = obj.GetNamedBoolean("isAnonymous", true);
+                                    if (!string.IsNullOrWhiteSpace(tok) && !anon)
+                                        accessToken = tok;
+                                }
+                            }
+                        }
+                    }
+                }
+                catch { }
+            }
 
             if (string.IsNullOrWhiteSpace(accessToken))
                 accessToken = cred;
