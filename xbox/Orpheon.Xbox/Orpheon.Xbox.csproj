@@ -47,6 +47,7 @@
     <Compile Include="AudioStreamLoader.cs" />
     <Compile Include="LibraryStore.cs" />
     <Compile Include="SpotifyService.cs" />
+    <Compile Include="WebLoginServer.cs" />
     <Compile Include="QrImage.cs" />
     <Compile Include="LyricsCatalog.cs" />
     <Compile Include="LyricTimeline.cs" />

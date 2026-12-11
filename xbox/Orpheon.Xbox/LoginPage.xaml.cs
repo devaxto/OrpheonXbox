@@ -10,16 +10,24 @@ namespace Orpheon.Xbox
     public sealed partial class LoginPage : Page
     {
         private PassReceive pass;
+        private WebLoginServer webLogin;
 
         public LoginPage()
         {
             InitializeComponent();
         }
 
+        private void LoginPageLoaded(object sender, RoutedEventArgs e)
+        {
+            SpotifyButton.Focus(FocusState.Programmatic);
+        }
+
         protected override void OnNavigatedFrom(NavigationEventArgs e)
         {
             pass?.Dispose();
             pass = null;
+            webLogin?.Dispose();
+            webLogin = null;
             base.OnNavigatedFrom(e);
         }
 
@@ -30,13 +38,39 @@ namespace Orpheon.Xbox
             Frame.Navigate(typeof(MainPage));
         }
 
-        private void SpotifyClicked(object sender, RoutedEventArgs e)
+        private async void SpotifyClicked(object sender, RoutedEventArgs e)
         {
             ChoicePanel.Visibility = Visibility.Collapsed;
             PassPanel.Visibility = Visibility.Collapsed;
             YtmPanel.Visibility = Visibility.Collapsed;
             SpotifyPanel.Visibility = Visibility.Visible;
-            SpotifyStatus.Text = "Sign in with your Spotify email & password, then wait for open.spotify.com…";
+            SpotifyStatus.Text = "Scan the QR on your phone/PC, or sign in on the right.";
+            SpotifyBackButton.Focus(FocusState.Programmatic);
+
+            webLogin?.Dispose();
+            webLogin = new WebLoginServer();
+            webLogin.Completed += name => _ = Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () =>
+            {
+                SpotifyStatus.Text = "Connected as " + name + ". Opening Orpheon…";
+                Frame.Navigate(typeof(MainPage));
+            });
+            try
+            {
+                await webLogin.StartAsync();
+                SpotifyQrUrl.Text = webLogin.Url;
+                SpotifyQr.Source = QrImage.Create(webLogin.Url);
+            }
+            catch (Exception ex)
+            {
+                SpotifyQrUrl.Text = "LAN server unavailable: " + ex.Message;
+            }
+
+            SpotifyWeb.Navigate(new Uri(
+                "https://accounts.spotify.com/en/login?continue=https%3A%2F%2Fopen.spotify.com%2F"));
+        }
+
+        private void SpotifyReloadClicked(object sender, RoutedEventArgs e)
+        {
             SpotifyWeb.Navigate(new Uri(
                 "https://accounts.spotify.com/en/login?continue=https%3A%2F%2Fopen.spotify.com%2F"));
         }
@@ -149,10 +183,13 @@ namespace Orpheon.Xbox
         {
             pass?.Dispose();
             pass = null;
+            webLogin?.Dispose();
+            webLogin = null;
             SpotifyPanel.Visibility = Visibility.Collapsed;
             YtmPanel.Visibility = Visibility.Collapsed;
             PassPanel.Visibility = Visibility.Collapsed;
             ChoicePanel.Visibility = Visibility.Visible;
+            SpotifyButton.Focus(FocusState.Programmatic);
         }
     }
 }
