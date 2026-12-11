@@ -23,6 +23,8 @@ namespace Orpheon.Xbox
     {
         private static readonly HttpClient Http = new HttpClient { Timeout = TimeSpan.FromSeconds(12) };
         private StreamSocketListener listener;
+        private string pkceClientId;
+        private string pkceVerifier;
         public string Url { get; private set; } = "";
 
         public event Action<string> Completed;
@@ -36,6 +38,31 @@ namespace Orpheon.Xbox
             var host = GetLocalIpv4() ?? "127.0.0.1";
             Url = $"http://{host}:{listener.Information.LocalPort}/";
         }
+
+        public async Task<string> StartOAuthPkceAsync(string clientId)
+        {
+            pkceClientId = (clientId ?? "").Trim();
+            var bytes = new byte[48];
+            using (var rng = System.Security.Cryptography.RandomNumberGenerator.Create())
+                rng.GetBytes(bytes);
+            pkceVerifier = Base64Url(bytes);
+            string challenge;
+            using (var sha = System.Security.Cryptography.SHA256.Create())
+                challenge = Base64Url(sha.ComputeHash(Encoding.ASCII.GetBytes(pkceVerifier)));
+
+            listener?.Dispose();
+            listener = new StreamSocketListener();
+            listener.ConnectionReceived += OnConnection;
+            await listener.BindServiceNameAsync("8888");
+            Url = "http://127.0.0.1:8888/";
+
+            var scope = Uri.EscapeDataString("user-library-read playlist-read-private playlist-read-collaborative user-read-recently-played user-follow-read");
+            var redirect = Uri.EscapeDataString("http://127.0.0.1:8888/callback");
+            return $"https://accounts.spotify.com/authorize?client_id={Uri.EscapeDataString(pkceClientId)}&response_type=code&redirect_uri={redirect}&code_challenge_method=S256&code_challenge={challenge}&scope={scope}";
+        }
+
+        private static string Base64Url(byte[] data) =>
+            Convert.ToBase64String(data).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 
         private async void OnConnection(StreamSocketListener sender, StreamSocketListenerConnectionReceivedEventArgs args)
         {
@@ -52,6 +79,26 @@ namespace Orpheon.Xbox
                             return;
                         var req = Encoding.UTF8.GetString(buffer, 0, read);
                         var firstLine = req.Split('\n').FirstOrDefault()?.Trim() ?? "";
+
+                        if (firstLine.StartsWith("GET /callback", StringComparison.OrdinalIgnoreCase))
+                        {
+                            var pathAndQuery = firstLine.Split(' ').Skip(1).FirstOrDefault() ?? "";
+                            var qIdx = pathAndQuery.IndexOf('?');
+                            var query = qIdx >= 0 ? pathAndQuery.Substring(qIdx + 1) : "";
+                            var code = ExtractField(query, "code");
+                            if (!string.IsNullOrWhiteSpace(code) && !string.IsNullOrWhiteSpace(pkceClientId))
+                            {
+                                var ok = await ExchangePkceCodeAsync(pkceClientId, code, pkceVerifier).ConfigureAwait(false);
+                                if (ok)
+                                {
+                                    await WriteHtmlAsync(output, "200 OK", "<h2>Signed in to Spotify!</h2><p>You can switch back to Orpheon on Xbox now.</p>").ConfigureAwait(false);
+                                    Completed?.Invoke(Session.DisplayName);
+                                    return;
+                                }
+                            }
+                            await WriteHtmlAsync(output, "400 Bad Request", "<h2>Spotify login failed</h2><p>Could not exchange authorization code. Return to Orpheon and try again.</p>").ConfigureAwait(false);
+                            return;
+                        }
 
                         if (firstLine.StartsWith("POST ", StringComparison.OrdinalIgnoreCase))
                         {
@@ -84,6 +131,47 @@ namespace Orpheon.Xbox
                 {
                     // Ignore malformed client connection.
                 }
+            }
+        }
+
+        private static async Task<bool> ExchangePkceCodeAsync(string clientId, string code, string verifier)
+        {
+            try
+            {
+                var content = new FormUrlEncodedContent(new[]
+                {
+                    new System.Collections.Generic.KeyValuePair<string, string>("client_id", clientId),
+                    new System.Collections.Generic.KeyValuePair<string, string>("grant_type", "authorization_code"),
+                    new System.Collections.Generic.KeyValuePair<string, string>("code", code),
+                    new System.Collections.Generic.KeyValuePair<string, string>("redirect_uri", "http://127.0.0.1:8888/callback"),
+                    new System.Collections.Generic.KeyValuePair<string, string>("code_verifier", verifier)
+                });
+                using (var resp = await Http.PostAsync("https://accounts.spotify.com/api/token", content).ConfigureAwait(false))
+                {
+                    if (!resp.IsSuccessStatusCode)
+                        return false;
+                    var json = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
+                    if (!JsonObject.TryParse(json, out var obj))
+                        return false;
+                    var accessToken = obj.GetNamedString("access_token", "");
+                    var refreshToken = obj.GetNamedString("refresh_token", "");
+                    if (string.IsNullOrWhiteSpace(accessToken))
+                        return false;
+
+                    Session.SpotifyClientId = clientId;
+                    Session.SpotifyToken = accessToken;
+                    if (!string.IsNullOrWhiteSpace(refreshToken))
+                        Session.SpotifyRefreshToken = refreshToken;
+                    var name = await SpotifyService.GetDisplayNameAsync(CancellationToken.None).ConfigureAwait(false);
+                    Session.DisplayName = string.IsNullOrWhiteSpace(name) ? "Spotify" : name;
+                    Session.SpotifySignedIn = true;
+                    Session.CompleteOnboarding(Session.ProviderSpotify);
+                    return true;
+                }
+            }
+            catch
+            {
+                return false;
             }
         }
 

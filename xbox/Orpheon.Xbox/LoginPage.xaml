@@ -79,7 +79,18 @@
               </StackPanel>
             </ScrollViewer>
           </Border>
-          <WebView x:Name="SpotifyWeb" Grid.Column="1" NavigationCompleted="SpotifyNavigationCompleted" />
+          <Border Grid.Column="1" Background="#141416" CornerRadius="14" Padding="18">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollMode="Disabled">
+              <StackPanel Spacing="10">
+                <TextBlock Text="Sign in with Microsoft Edge (Chromium)" FontSize="18" FontWeight="Bold" Foreground="#1DB954" TextWrapping="Wrap" />
+                <TextBlock Text="Xbox's built-in WebView is EdgeHTML 18, which Spotify blocks. Use Microsoft Edge on Xbox instead:" FontSize="12" TextWrapping="Wrap" Foreground="#C5B9CF" />
+                <TextBlock Text="1. In developer.spotify.com/dashboard create an app with Redirect URI: http://127.0.0.1:8888/callback" FontSize="12" TextWrapping="Wrap" Foreground="#B3B3B3" />
+                <TextBox x:Name="SpotifyClientIdBox" PlaceholderText="Paste your Spotify App Client ID" Background="#242428" Foreground="White" BorderThickness="0" Padding="10,8" />
+                <Button Content="Open Microsoft Edge to Sign In →" Click="SpotifyEdgeLoginClicked" Background="#1DB954" Foreground="#0E0E10" FontWeight="Bold" Padding="16,10" />
+                <TextBlock Text="2. Log in with your Spotify email &amp; password in Edge — it redirects back here automatically." FontSize="12" TextWrapping="Wrap" Foreground="#B3B3B3" />
+              </StackPanel>
+            </ScrollViewer>
+          </Border>
         </Grid>
         <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="12" Margin="0,10,0,0">
           <Button x:Name="SpotifyBackButton" Content="← Back" Click="BackToChoiceClicked" Padding="14,8" />

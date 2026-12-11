@@ -43,6 +43,18 @@ namespace Orpheon.Xbox
             set => Values["spotify_token"] = value ?? "";
         }
 
+        public static string SpotifyRefreshToken
+        {
+            get => Values.ContainsKey("spotify_refresh_token") ? (Values["spotify_refresh_token"] as string) ?? "" : "";
+            set => Values["spotify_refresh_token"] = value ?? "";
+        }
+
+        public static string SpotifyClientId
+        {
+            get => Values.ContainsKey("spotify_client_id") ? (Values["spotify_client_id"] as string) ?? "" : "";
+            set => Values["spotify_client_id"] = value ?? "";
+        }
+
         public static string DisplayName
         {
             get => Values.ContainsKey("display_name") ? (Values["display_name"] as string) ?? "Xbox" : "Xbox";

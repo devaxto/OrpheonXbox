@@ -44,8 +44,10 @@ namespace Orpheon.Xbox
             PassPanel.Visibility = Visibility.Collapsed;
             YtmPanel.Visibility = Visibility.Collapsed;
             SpotifyPanel.Visibility = Visibility.Visible;
-            SpotifyStatus.Text = "Scan the QR on your phone/PC, or sign in on the right.";
+            SpotifyStatus.Text = "Scan the QR on your phone/PC, or use Microsoft Edge on Xbox.";
             SpotifyBackButton.Focus(FocusState.Programmatic);
+            if (!string.IsNullOrWhiteSpace(Session.SpotifyClientId))
+                SpotifyClientIdBox.Text = Session.SpotifyClientId;
 
             webLogin?.Dispose();
             webLogin = new WebLoginServer();
@@ -64,15 +66,38 @@ namespace Orpheon.Xbox
             {
                 SpotifyQrUrl.Text = "LAN server unavailable: " + ex.Message;
             }
+        }
 
-            SpotifyWeb.Navigate(new Uri(
-                "https://accounts.spotify.com/en/login?continue=https%3A%2F%2Fopen.spotify.com%2F"));
+        private async void SpotifyEdgeLoginClicked(object sender, RoutedEventArgs e)
+        {
+            var clientId = (SpotifyClientIdBox.Text ?? "").Trim();
+            if (string.IsNullOrWhiteSpace(clientId))
+            {
+                SpotifyStatus.Text = "Enter your Spotify Client ID first (from developer.spotify.com/dashboard).";
+                return;
+            }
+            try
+            {
+                webLogin?.Dispose();
+                webLogin = new WebLoginServer();
+                webLogin.Completed += name => _ = Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () =>
+                {
+                    SpotifyStatus.Text = "Signed in as " + name + ". Opening Orpheon…";
+                    Frame.Navigate(typeof(MainPage));
+                });
+                var authUrl = await webLogin.StartOAuthPkceAsync(clientId);
+                SpotifyStatus.Text = "Opening Microsoft Edge… complete login there, then return to Orpheon.";
+                await Windows.System.Launcher.LaunchUriAsync(new Uri(authUrl));
+            }
+            catch (Exception ex)
+            {
+                SpotifyStatus.Text = "Could not start Edge login: " + ex.Message;
+            }
         }
 
         private void SpotifyReloadClicked(object sender, RoutedEventArgs e)
         {
-            SpotifyWeb.Navigate(new Uri(
-                "https://accounts.spotify.com/en/login?continue=https%3A%2F%2Fopen.spotify.com%2F"));
+            SpotifyClicked(sender, e);
         }
 
         private async void SpotifyNavigationCompleted(WebView sender, WebViewNavigationCompletedEventArgs args)
